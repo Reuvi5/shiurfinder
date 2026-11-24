@@ -9,7 +9,7 @@ that changes it.
 
 ## Summary
 
-- **Must (18):** 10 partly, 8 not started.
+- **Must (18):** 12 partly, 6 not started.
 - **Should (5):** 1 partly, 4 not started.
 - **Login (FR-2) is the bottleneck.** Finishing it unblocks FR-1, FR-9, FR-10
   and FR-20, and most of what hasn't started.
@@ -30,8 +30,8 @@ Update these counts when a row's status changes.
 | FR-8  | Search and filters                     | Must     | Partly      | `/`: search box and Filters                  | Maggid shiur and shul filters (the search box finds them)                                                                                 |
 | FR-9  | Shiur page                             | Must     | Partly      | Click any shiur, or `/shiur/:id`             | Save and Report (need FR-2), flyer                                                                                                        |
 | FR-10 | Shul and maggid shiur pages            | Must     | Partly      | `/shul/:id`, `/maggid/:id`                   | Follow (needs FR-2), logo, photo, linked shiurim (FR-19)                                                                                  |
-| FR-11 | Save to My Schedule                    | Must     | Not started |                                              |                                                                                                                                           |
-| FR-12 | Follow                                 | Must     | Not started |                                              |                                                                                                                                           |
+| FR-11 | Save to My Schedule                    | Must     | Partly      | Server only: `GET /schedule`, `/saves/...`   | The Save button and the My Schedule page (wait for the sign-in pages)                                                                     |
+| FR-12 | Follow                                 | Must     | Partly      | Server only: `/follows/...`                  | The Follow buttons (wait for the sign-in pages); alerting followers (FR-15)                                                               |
 | FR-13 | Add to Google Calendar                 | Should   | Partly      | Shiur page: Google and Apple/Outlook buttons | Adding all saved shiurim at once (needs FR-11)                                                                                            |
 | FR-14 | Recommendations                        | Should   | Not started |                                              |                                                                                                                                           |
 | FR-15 | Reminders and alerts                   | Must     | Not started |                                              | Design doc: emails through AWS SNS, browser notifications through web-push, a job every minute for reminders                              |

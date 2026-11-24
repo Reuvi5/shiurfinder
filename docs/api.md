@@ -22,6 +22,13 @@ needs an account (`@UseGuards(SignedInGuard)`, see `server/src/core/auth/`).
 | `GET /publishers/:id` | A shul's or maggid shiur's page (FR-10). Check `type` in the reply | No | none | `PublisherPageResult` (publishers.ts) | `PUBLISHER_NOT_FOUND` |
 | `GET /portal/options` | What the "Post a shiur" form's lists offer (FR-20) | No, for now | none | `PortalOptions` (portal.ts) | none |
 | `POST /portal/shiurim` | Post a weekly or featured shiur (FR-20) | No, for now | body: `NewShiur` (portal.ts) | `NewShiurResult` (portal.ts) | `INVALID_REQUEST`, `SHUL_NOT_FOUND`, `DATE_PASSED` |
+| `GET /schedule` | My Schedule: the next 14 days of saved dates and followed publishers' shiurim, soonest first (FR-11, FR-12) | Yes | none | `MyScheduleResult` (schedule.ts) | `NOT_SIGNED_IN` |
+| `GET /saves/:occurrenceId` | Is this date saved, and how ("this date", "every week") | Yes | none | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN` |
+| `PUT /saves/:occurrenceId` | Save this date or every week (FR-11). Saving twice is fine | Yes | body: `SaveRequest` (schedule.ts) | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN`, `INVALID_REQUEST`, `SHIUR_NOT_FOUND`, `NOT_WEEKLY` |
+| `DELETE /saves/:occurrenceId` | Remove that save | Yes | `scope` (`ONE_DATE` or `EVERY_WEEK`) | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN`, `INVALID_REQUEST` |
+| `GET /follows/:publisherId` | Is the user following this shul or maggid shiur | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |
+| `PUT /follows/:publisherId` | Follow (FR-12). Following twice is fine | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN`, `PUBLISHER_NOT_FOUND` |
+| `DELETE /follows/:publisherId` | Unfollow (FR-12) | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |
 | `/auth/...` | Sign up, sign in, sign out, who is signed in (FR-2). Answered by Better Auth, not our code | No | see [Better Auth's list](https://www.better-auth.com/docs/concepts/api) | Better Auth's own | Better Auth's own |
 
 The portal is open to everyone until accounts are built. Then only a shul's
@@ -29,6 +36,9 @@ own team may post for it (NFR-4).
 
 An unapproved shul, maggid shiur or shiur answers the same "not found" as a
 missing one, so nobody can tell it exists before a moderator approves it (NFR-4).
+
+Saves, follows and My Schedule only ever read or change the signed-in user's
+own, taken from the login cookie, never from the request (NFR-5).
 
 ## Errors
 
@@ -40,6 +50,7 @@ is for developers.
 | --- | --- | --- |
 | `INVALID_REQUEST` | 400 | The input broke a rule (`message` names the field), or a picked id doesn't exist or doesn't fit (a room from another shul) |
 | `DATE_PASSED` | 400 | A featured shiur's date and time are already over |
+| `NOT_WEEKLY` | 400 | "Every week" was picked for a one-time (featured) shiur |
 | `BAD_REQUEST` | 400 | Any other 400 thrown without a code |
 | `NOT_SIGNED_IN` | 401 | The route needs an account and there isn't one |
 | `NO_PERMISSION` | 403 | Signed in, but not allowed (not used yet) |

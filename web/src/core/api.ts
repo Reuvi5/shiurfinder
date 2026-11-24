@@ -25,6 +25,7 @@ const MESSAGES: Record<string, string> = {
   SHIUR_NOT_FOUND: 'That shiur could not be found.',
   PUBLISHER_NOT_FOUND: 'That page could not be found.',
   DATE_PASSED: 'That date and time have already passed. Pick a later one.',
+  NOT_WEEKLY: 'This shiur happens once, so it can only be saved for its date.',
   NOT_SIGNED_IN: 'Sign in to do that.',
   NO_PERMISSION: "You don't have permission to do that.",
   TOO_MANY_REQUESTS: 'Too many requests. Wait a moment and try again.',

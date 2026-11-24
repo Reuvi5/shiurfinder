@@ -27,6 +27,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       shiur-page/              one date of a shiur (FR-9): /shiur-page/:occurrenceId
       publishers/              shul and maggid shiur pages (FR-10): /publishers/:id
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
+      schedule/                saves, follows, My Schedule (FR-11, FR-12): /schedule, /saves/..., /follows/...
       health/                  /health: is the server up, can it reach the database
     core/                    code every feature uses
       auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser()
@@ -92,7 +93,7 @@ compile instead of breaking at runtime.
 
 ## Server: one folder per feature, three layers per folder
 
-Each feature folder (`map/`, `shiur-page/`, `publishers/` and `portal/` today) has the same files:
+Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/` and `schedule/` today) has the same files:
 
 | File                 | Its job                                                         | Should never     |
 | -------------------- | --------------------------------------------------------------- | ---------------- |
@@ -191,6 +192,20 @@ old results. There's no sign-in yet, so new shuls and maggidei shiur are approve
 straight away. Once accounts are built, only the shul's team may post for it, and new
 ones wait for a moderator (NFR-4).
 
+**Saves, follows and My Schedule (FR-11, FR-12).** `server/src/features/schedule/`.
+Every route needs an account, and the user always comes from `@CurrentUser()`,
+so nobody can read or change someone else's (NFR-5). A save is one `SavedShiur`
+row: "this date" has the `occurrenceId`, "every week" leaves it empty and
+covers every date of the shiur. The database's unique rule doesn't stop two
+"every week" rows (it counts every empty `occurrenceId` as different), so
+`addSave` checks first. A one-time shiur can only be saved for its date
+(`NOT_WEEKLY`). `GET /schedule` is one query: the next 14 days of saved dates,
+every date of "every week" saves, and every date of followed shuls and maggidei
+shiur, each marked with why it's there. Changed and cancelled dates stay in, so
+the page can highlight them. The website part (Save and Follow buttons, the My
+Schedule page, and "Add all" as one .ics file for FR-13) comes once the
+sign-in pages are in.
+
 ## Login (FR-2)
 
 Login is Better Auth, running inside our server (`server/src/core/auth/`).
@@ -257,14 +272,16 @@ behind it. To add a filter, add one line there.
 **Typo-tolerant search.** The search box uses `similarity()` from the `pg_trgm`
 extension, so "gemora" still finds "Gemara".
 
-**Tables not used yet.** `schema.prisma` already has the tables for follows,
-saves, reports and alerts from the design document. Used so far: Publisher,
-Room, Shiur, Occurrence, Topic, Language and Audience, and for login User,
-Session, Account and Verification.
+**Tables not used yet.** `schema.prisma` already has the tables for reports
+and alerts from the design document. Used so far: Publisher, Room, Shiur,
+Occurrence, Topic, Language and Audience, SavedShiur and Follow, and for login
+User, Session, Account and Verification.
 
 ## Privacy rules the code follows
 
 - The user's location is only sent as part of a search and is never saved (NFR-5).
+- Saves and follows are private: every query takes the signed-in user's id
+  from the login cookie and only touches their own rows (NFR-5).
 - An unapproved shul returns the same "not found" as a missing one, so nobody
   can see it exists before a moderator approves it (NFR-4). The shul and maggid
   shiur pages do the same, and also hide shiurim at unapproved shuls and the
