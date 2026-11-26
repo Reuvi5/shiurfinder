@@ -141,6 +141,7 @@ export function toScheduleItem(row: ScheduleRow, now: number): ScheduleItem {
     lengthMinutes: lengthMinutes(row, startsAt),
     daysOfWeek: row.kind === 'WEEKLY' ? row.daysOfWeek : [],
     shulAddress: row.shulAddress,
+    reason: row.reason,
   };
 }
 

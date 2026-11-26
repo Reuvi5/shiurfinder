@@ -20,6 +20,7 @@ function row(fields: Partial<ScheduleRow> = {}): ScheduleRow {
     durationMinutes: 45,
     daysOfWeek: [1, 3],
     status: 'ON',
+    reason: null,
     topic: null,
     language: null,
     flyerUrl: null,
@@ -203,8 +204,10 @@ describe('FR-11 a My Schedule row', () => {
     expect(toScheduleItem(row(), NOW).daysOfWeek).toEqual([1, 3]);
   });
 
-  it('keeps a cancelled date, so the page can highlight it', () => {
-    expect(toScheduleItem(row({ status: 'CANCELLED' }), NOW).status).toBe('CANCELLED');
+  it('keeps a cancelled date and why, so the page can highlight it', () => {
+    const item = toScheduleItem(row({ status: 'CANCELLED', reason: 'Rabbi is away' }), NOW);
+    expect(item.status).toBe('CANCELLED');
+    expect(item.reason).toBe('Rabbi is away');
   });
 
   it('counts minutes until the start only within 24 hours', () => {

@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { MapSearchQuery, MapSearchResult, ShiurListItem } from '@shiurfinder/shared';
 import { AccountButton } from '../account/AccountButton';
+import { MyScheduleLink } from '../schedule/MyScheduleLink';
 import { FilterPanel } from './FilterPanel';
 import { NO_FILTERS, countActive, describe, shiurimCount, type Filters } from './filters';
 import { LocationSearch } from './LocationSearch';
@@ -174,6 +175,7 @@ export function SidePanel({
             >
               + Post a shiur
             </Link>
+            <MyScheduleLink />
             <AccountButton />
           </div>
         </div>

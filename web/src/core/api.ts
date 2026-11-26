@@ -1,4 +1,4 @@
-// What every call from the website to the server uses: get(), post(), patch() and del() to send a
+// What every call from the website to the server uses: get(), post(), put(), patch() and del() to send a
 // request, and messageFor() to turn an error into words for the user.
 //
 // The calls themselves live in each feature's folder (e.g. features/map/map.api.ts),
@@ -105,6 +105,11 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** PUT JSON to a path (set something, e.g. save or follow) and return the JSON reply. Errors work like get(). */
+export function put<T>(path: string, body?: unknown): Promise<T> {
+  return send<T>('PUT', path, body);
+}
+
 /** PATCH JSON to a path (change part of something) and return the JSON reply. Errors work like get(). */
 export function patch<T>(path: string, body: unknown): Promise<T> {
   return send<T>('PATCH', path, body);
@@ -118,7 +123,7 @@ export function del<T = void>(path: string): Promise<T> {
   return send<T>('DELETE', path);
 }
 
-/** Sends a request with an optional JSON body, for patch() and del(). */
+/** Sends a request with an optional JSON body, for put(), patch() and del(). */
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {

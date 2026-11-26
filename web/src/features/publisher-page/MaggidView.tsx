@@ -9,7 +9,7 @@ import { PublisherHeader } from './PublisherHeader';
 export function MaggidView({ rav }: { rav: MaggidShiurPageResult }) {
   return (
     <>
-      <PublisherHeader name={rav.name} />
+      <PublisherHeader id={rav.id} name={rav.name} />
 
       {rav.bio && (
         <p className="mt-6 whitespace-pre-line text-slate-700 dark:text-slate-300">{rav.bio}</p>

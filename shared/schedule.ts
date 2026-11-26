@@ -40,6 +40,8 @@ export interface ScheduleItem extends ShiurListItem {
   daysOfWeek: number[];
   /** the shul's street address, for a calendar event's location */
   shulAddress: string | null;
+  /** why this date was changed or cancelled, if the publisher said */
+  reason: string | null;
 }
 
 /** GET /schedule response: the next `days` days, soonest first (FR-11). */

@@ -64,6 +64,12 @@ beforeAll(async () => {
     dates: [nyAt(6, '20:00')],
   });
 
+  // TestData can't set a reason, so it's written here.
+  await prisma.occurrence.update({
+    where: { id: cancelled.occurrenceIds[0] },
+    data: { reason: 'Rabbi is away' },
+  });
+
   await queries.addSave(user.id, weekly.shiur.id, weekly.occurrenceIds[1], 'EVERY_WEEK');
   await queries.addSave(user.id, oneDate.shiur.id, oneDate.occurrenceIds[0], 'ONE_DATE');
   await queries.addSave(user.id, cancelled.shiur.id, cancelled.occurrenceIds[0], 'ONE_DATE');
@@ -133,9 +139,13 @@ describe('FR-11 My Schedule lists', () => {
     expect(found).not.toContain(ids.oneDate9);
   });
 
-  it('a cancelled date, marked cancelled so it can be highlighted', async () => {
+  it('a cancelled date, marked cancelled and with why, so it can be highlighted', async () => {
     const rows = await queries.findSchedule(ids.user);
-    expect(rows.find((row) => row.occurrenceId === ids.cancelled)?.status).toBe('CANCELLED');
+    const cancelled = rows.find((row) => row.occurrenceId === ids.cancelled);
+    expect(cancelled?.status).toBe('CANCELLED');
+    expect(cancelled?.reason).toBe('Rabbi is away');
+    // A date the publisher said nothing about has no reason.
+    expect(rows.find((row) => row.occurrenceId === ids.weekly1)?.reason).toBeNull();
   });
 
   it('why each date is there', async () => {

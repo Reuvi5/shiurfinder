@@ -45,7 +45,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
     App.tsx                  loads Google Maps and the router
     routes.tsx               which page each web address shows
     core/                    code every feature uses
-      api.ts                   get(), post(), patch() and del() to the server; the error messages users see
+      api.ts                   get(), post(), put(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
       config.ts                settings from .env (server URL, Maps key, Map ID)
     components/              pieces several features use
@@ -79,6 +79,14 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-page/        shul page (/shul/:id) and maggid shiur page (/maggid/:id)
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
+      schedule/              saves, follows and My Schedule (FR-11, FR-12, FR-13)
+        SchedulePage.tsx       /schedule : the next 14 days, by day, with "Add all to calendar"
+        SaveButton.tsx         Save on a shiur ("This date" / "Every week"); used by ShiurInfo
+        FollowButton.tsx       Follow on a shul or maggid shiur; used by ShulCard and PublisherHeader
+        MyScheduleLink.tsx     the "My Schedule" link in the map's header, once signed in
+        SignInLink.tsx         what Save and Follow show a guest: sign in, then come back
+        schedule.format.ts     why each row is there, the days, and the one calendar file
+        schedule.api.ts        its calls and hooks
 
 shared/                    the types the server and website send each other
   common.ts                  types several features use, and the error shape
@@ -213,10 +221,20 @@ covers every date of the shiur. The database's unique rule doesn't stop two
 `addSave` checks first. A one-time shiur can only be saved for its date
 (`NOT_WEEKLY`). `GET /schedule` is one query: the next 14 days of saved dates,
 every date of "every week" saves, and every date of followed shuls and maggidei
-shiur, each marked with why it's there. Changed and cancelled dates stay in, so
-the page can highlight them. The website part (Save and Follow buttons, the My
-Schedule page, and "Add all" as one .ics file for FR-13) comes once the
-sign-in pages are in.
+shiur, each marked with why it's there. Changed and cancelled dates stay in,
+with the publisher's reason, so the page can highlight them.
+
+On the website it's `web/src/features/schedule/`. Save and Follow send a guest
+to `/sign-in?redirect=` and back (FR-1). Their status queries are keyed by the
+user's id, so after switching accounts nothing from the last person shows
+(NFR-5). Saving "every week" changes every date of the shiur, so it asks every
+date's status again. "Add all to calendar" (FR-13) is one .ics file made in the
+browser: a shiur saved "every week" is one event that repeats weekly, written
+in New York time (`TZID=America/New_York`, not UTC, or an 8pm Monday shiur
+repeats on Tuesdays and moves an hour when the clocks change), with cancelled
+weeks taken out and changed weeks moved. Everything else is one event per date,
+with the same id the shiur page's own calendar button uses, so adding it twice
+updates it.
 
 ## Login (FR-2)
 

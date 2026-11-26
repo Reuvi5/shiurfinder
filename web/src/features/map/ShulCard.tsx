@@ -10,6 +10,7 @@ import { Link } from '@tanstack/react-router';
 import type { MapPin, ShiurListItem } from '@shiurfinder/shared';
 import { MapPopup } from '../../components/MapPopup';
 import { messageFor } from '../../core/api';
+import { FollowButton } from '../schedule/FollowButton';
 import { fetchShulToday } from './map.api';
 import { ShiurRow } from '../../components/ShiurRow';
 
@@ -62,15 +63,8 @@ export function ShulCard({
           >
             Directions
           </a>
-          {/* Following needs an account, so this stays disabled until accounts are built. */}
-          <button
-            type="button"
-            disabled
-            title="Sign in to follow — coming with the accounts module"
-            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-400"
-          >
-            Follow
-          </button>
+          {/* Sends a guest to sign in (FR-1, FR-12). */}
+          <FollowButton publisherId={pin.publisherId} size="small" />
           <Link
             to="/shul/$id"
             params={{ id: pin.publisherId }}

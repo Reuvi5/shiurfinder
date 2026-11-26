@@ -32,6 +32,7 @@ export interface ScheduleRow {
   durationMinutes: number | null;
   daysOfWeek: number[];
   status: 'ON' | 'CHANGED' | 'REPORTED' | 'CANCELLED';
+  reason: string | null;
   topic: string | null;
   language: string | null;
   flyerUrl: string | null;
@@ -177,6 +178,7 @@ export class ScheduleQueries {
         s."durationMinutes"             AS "durationMinutes",
         s."daysOfWeek"                  AS "daysOfWeek",
         o."status"                      AS "status",
+        o."reason"                      AS "reason",
         t."name"                        AS "topic",
         l."name"                        AS "language",
         s."flyerUrl"                    AS "flyerUrl",

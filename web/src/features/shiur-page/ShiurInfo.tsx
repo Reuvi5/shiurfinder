@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ShiurDetails } from '@shiurfinder/shared';
+import { SaveButton } from '../schedule/SaveButton';
 import {
   calendarFile,
   directionsUrl,
@@ -169,15 +170,8 @@ function Buttons({ details }: { details: ShiurDetails }) {
 
   return (
     <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-      {/* Saving and reporting need an account (FR-1), so they stay off until accounts are built. */}
-      <button
-        type="button"
-        disabled
-        title="Sign in to save. Coming with accounts."
-        className={DISABLED}
-      >
-        Save
-      </button>
+      {/* Sends a guest to sign in (FR-1, FR-11). */}
+      <SaveButton occurrenceId={details.occurrenceId} kind={details.kind} />
       <a href={googleCalendarUrl(details)} target="_blank" rel="noreferrer" className={SECONDARY}>
         Add to Google Calendar
       </a>
@@ -190,6 +184,7 @@ function Buttons({ details }: { details: ShiurDetails }) {
         </a>
       )}
       <ShareButton details={details} />
+      {/* Reporting (FR-16) comes in its own PR. */}
       <button
         type="button"
         disabled
