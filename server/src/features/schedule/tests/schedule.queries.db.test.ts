@@ -243,6 +243,33 @@ describe('FR-12 following', () => {
     expect(await queries.isFollowing(user.id, ids.shul)).toBe(true);
   });
 
+  it('lists who the user follows, A to Z, and only theirs (NFR-5)', async () => {
+    const user = await data.user();
+    const someoneElse = await data.user();
+    await queries.follow(user.id, ids.shul); // "Schedule Shul"
+    await queries.follow(user.id, ids.rav); // "Rabbi Schedule"
+    await queries.follow(someoneElse.id, ids.followedShul);
+
+    const following = await queries.findFollowing(user.id);
+    expect(following.map((publisher) => publisher.id)).toEqual([ids.rav, ids.shul]);
+    expect(following[0].type).toBe('MAGGID_SHIUR');
+    expect(following[1].type).toBe('SHUL');
+  });
+
+  it('leaves out a followed publisher that is no longer approved (NFR-4)', async () => {
+    const user = await data.user();
+    // Written straight in: queries.follow() isn't where approval is checked.
+    await queries.follow(user.id, ids.hiddenShul);
+    await queries.follow(user.id, ids.shul);
+    const following = await queries.findFollowing(user.id);
+    expect(following.map((publisher) => publisher.id)).toEqual([ids.shul]);
+  });
+
+  it('is empty, not an error, for someone who follows nobody', async () => {
+    const user = await data.user();
+    expect(await queries.findFollowing(user.id)).toEqual([]);
+  });
+
   it('only approved publishers can be followed (NFR-4)', async () => {
     expect(await queries.isApprovedPublisher(ids.shul)).toBe(true);
     expect(await queries.isApprovedPublisher(ids.hiddenShul)).toBe(false);

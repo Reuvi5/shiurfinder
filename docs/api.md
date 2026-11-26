@@ -26,6 +26,7 @@ needs an account (`@UseGuards(SignedInGuard)`, see `server/src/core/auth/`).
 | `GET /saves/:occurrenceId` | Is this date saved, and how ("this date", "every week") | Yes | none | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN` |
 | `PUT /saves/:occurrenceId` | Save this date or every week (FR-11). Saving twice is fine | Yes | body: `SaveRequest` (schedule.ts) | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN`, `INVALID_REQUEST`, `SHIUR_NOT_FOUND`, `NOT_WEEKLY` |
 | `DELETE /saves/:occurrenceId` | Remove that save | Yes | `scope` (`ONE_DATE` or `EVERY_WEEK`) | `SaveStatus` (schedule.ts) | `NOT_SIGNED_IN`, `INVALID_REQUEST` |
+| `GET /follows` | Everyone the user follows, A to Z, for the account page (FR-12). Unapproved ones are left out | Yes | none | `FollowingResult` (schedule.ts) | `NOT_SIGNED_IN` |
 | `GET /follows/:publisherId` | Is the user following this shul or maggid shiur | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |
 | `PUT /follows/:publisherId` | Follow (FR-12). Following twice is fine | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN`, `PUBLISHER_NOT_FOUND` |
 | `DELETE /follows/:publisherId` | Unfollow (FR-12) | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |

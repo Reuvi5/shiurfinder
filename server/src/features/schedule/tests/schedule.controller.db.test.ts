@@ -64,6 +64,7 @@ describe('FR-1 saves, follows and My Schedule need an account', () => {
     ['get', '/saves/x'],
     ['put', '/saves/x'],
     ['delete', '/saves/x?scope=ONE_DATE'],
+    ['get', '/follows'],
     ['get', '/follows/x'],
     ['put', '/follows/x'],
     ['delete', '/follows/x'],
@@ -179,6 +180,19 @@ describe('FR-12 following', () => {
       .expect(200);
     expect(unfollowed.body).toEqual({ following: false });
     expect(await scheduleOf(cookie)).toEqual([]);
+  });
+
+  it('lists who the user follows, and only theirs (NFR-5)', async () => {
+    const first = await signUp(app, data);
+    const second = await signUp(app, data);
+    await server().put(`/follows/${ids.shul}`).set('Cookie', first.cookie).expect(200);
+
+    const mine = await server().get('/follows').set('Cookie', first.cookie).expect(200);
+    expect(mine.body).toEqual({
+      publishers: [{ id: ids.shul, name: expect.any(String), type: 'SHUL' }],
+    });
+    const theirs = await server().get('/follows').set('Cookie', second.cookie).expect(200);
+    expect(theirs.body).toEqual({ publishers: [] });
   });
 
   it('is a 404 for an unapproved publisher, the same as a missing one (NFR-4)', async () => {

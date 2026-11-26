@@ -6,7 +6,13 @@
 // someone else, nothing from the last person shows (NFR-5).
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FollowStatus, MyScheduleResult, SaveScope, SaveStatus } from '@shiurfinder/shared';
+import type {
+  FollowingResult,
+  FollowStatus,
+  MyScheduleResult,
+  SaveScope,
+  SaveStatus,
+} from '@shiurfinder/shared';
 import { del, get, put } from '../../core/api';
 
 /** My Schedule re-checks every minute, so a cancellation shows without a reload (design doc). */
@@ -40,6 +46,11 @@ export function unfollowPublisher(publisherId: string): Promise<FollowStatus> {
   return del(`/follows/${encodeURIComponent(publisherId)}`);
 }
 
+/** Everyone the user follows, A to Z (the account page's list). */
+export function fetchFollowing(): Promise<FollowingResult> {
+  return get('/follows');
+}
+
 export function fetchMySchedule(): Promise<MyScheduleResult> {
   return get('/schedule');
 }
@@ -50,6 +61,7 @@ const keys = {
   saves: (userId: string) => [userId, 'save-status'],
   save: (userId: string, occurrenceId: string) => [userId, 'save-status', occurrenceId],
   follow: (userId: string, publisherId: string) => [userId, 'follow-status', publisherId],
+  following: (userId: string) => [userId, 'following'],
   schedule: (userId: string) => [userId, 'my-schedule'],
 };
 
@@ -90,7 +102,7 @@ export function useFollowStatus(userId: string | null, publisherId: string) {
   });
 }
 
-/** Follows or unfollows; My Schedule is asked again after. */
+/** Follows or unfollows; My Schedule and the list of follows are asked again after. */
 export function useChangeFollow(userId: string | null, publisherId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -100,7 +112,17 @@ export function useChangeFollow(userId: string | null, publisherId: string) {
       if (!userId) return;
       queryClient.setQueryData(keys.follow(userId, publisherId), status);
       void queryClient.invalidateQueries({ queryKey: keys.schedule(userId) });
+      void queryClient.invalidateQueries({ queryKey: keys.following(userId) });
     },
+  });
+}
+
+/** Everyone the user follows, A to Z. Pass null for a guest. */
+export function useFollowing(userId: string | null) {
+  return useQuery({
+    queryKey: keys.following(userId ?? ''),
+    queryFn: fetchFollowing,
+    enabled: userId !== null,
   });
 }
 

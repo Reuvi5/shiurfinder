@@ -47,6 +47,7 @@ function serviceWith(found: {
   publisherApproved?: boolean;
   following?: boolean;
   schedule?: ScheduleRow[];
+  followingList?: { id: string; name: string; type: 'SHUL' | 'MAGGID_SHIUR' }[];
 }) {
   const queries = {
     findVisibleOccurrence: vi.fn(async () => found.occurrence ?? null),
@@ -59,6 +60,7 @@ function serviceWith(found: {
     follow: vi.fn(async () => undefined),
     unfollow: vi.fn(async () => undefined),
     findSchedule: vi.fn(async () => found.schedule ?? []),
+    findFollowing: vi.fn(async () => found.followingList ?? []),
   };
   return new ScheduleService(queries as unknown as ScheduleQueries);
 }
@@ -129,6 +131,17 @@ describe('FR-12 following', () => {
 
   it('unfollows, even a publisher that is gone', async () => {
     expect(await serviceWith({}).unfollow('user-1', 'shul-x')).toEqual({ following: false });
+  });
+
+  it('lists who the user follows, for the account page', async () => {
+    const list = [
+      { id: 'rav-1', name: 'Rabbi Cohen', type: 'MAGGID_SHIUR' as const },
+      { id: 'shul-1', name: 'Beth Aaron', type: 'SHUL' as const },
+    ];
+    expect(await serviceWith({ followingList: list }).following('u')).toEqual({
+      publishers: list,
+    });
+    expect(await serviceWith({}).following('u')).toEqual({ publishers: [] });
   });
 
   it('says whether the user is following, for the button', async () => {

@@ -6,7 +6,12 @@
 // the website shows as "Sign in to do that."
 
 import { Body, Controller, Delete, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
-import type { FollowStatus, MyScheduleResult, SaveStatus } from '@shiurfinder/shared';
+import type {
+  FollowingResult,
+  FollowStatus,
+  MyScheduleResult,
+  SaveStatus,
+} from '@shiurfinder/shared';
 import type { SignedInUser } from '../../core/auth/auth.service';
 import { CurrentUser } from '../../core/auth/current-user.decorator';
 import { SignedInGuard } from '../../core/auth/signed-in.guard';
@@ -59,6 +64,12 @@ export class ScheduleController {
   }
 
   // ---------------------------------------------------------------- follows
+
+  /** GET /follows: everyone the user follows, A to Z (FR-12), for the account page. */
+  @Get('follows')
+  following(@CurrentUser() user: SignedInUser): Promise<FollowingResult> {
+    return this.scheduleService.following(user.id);
+  }
 
   /** GET /follows/:publisherId: is the user following this shul or maggid shiur. */
   @Get('follows/:publisherId')

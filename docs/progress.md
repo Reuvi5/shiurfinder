@@ -32,7 +32,7 @@ Update these counts when a row's status changes.
 | FR-9 | Shiur page                             | Must     | Partly | Click any shiur, or `/shiur/:id` | Report (FR-16), flyer |
 | FR-10 | Shul and maggid shiur pages            | Must     | Partly | `/shul/:id`, `/maggid/:id` | Logo, photo, linked shiurim (FR-19) |
 | FR-11 | Save to My Schedule                    | Must     | Done | Save on any shiur; `/schedule` (My Schedule on the map, once signed in) |  |
-| FR-12 | Follow                                 | Must     | Partly | Follow on a shul's card on the map, and on shul and maggid shiur pages | Alerting followers when they post a new shiur (FR-15) |
+| FR-12 | Follow                                 | Must     | Partly | Follow on a shul's card on the map, and on shul and maggid shiur pages; the list with Unfollow on `/account` | Alerting followers when they post a new shiur (FR-15) |
 | FR-13 | Add to Google Calendar                 | Should   | Partly | Shiur page: Google and Apple/Outlook buttons; My Schedule: "Add all to calendar" | "Add all" is one .ics file (the team chose this over opening Google once per shiur); the shiur page's own buttons don't repeat a weekly shiur yet |
 | FR-14 | Recommendations                        | Should   | Not started |                                              |                                                                                                                                           |
 | FR-15 | Reminders and alerts                   | Must     | Not started |                                              | Design doc: emails through AWS SNS, browser notifications through web-push, a job every minute for reminders                              |

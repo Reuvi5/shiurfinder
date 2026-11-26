@@ -20,6 +20,7 @@ import {
   useAccountSettings,
 } from './account.api';
 import { ErrorBox, FIELD, LINK } from './AuthShell';
+import { FollowingSection } from '../schedule/FollowingSection';
 import { useDarkMode } from './useDarkMode';
 
 /**
@@ -90,6 +91,8 @@ function Settings({ settings, onDeleted }: { settings: AccountSettings; onDelete
         onSave={(name) => save.mutate({ name })}
       />
       <TopicsSection settings={settings} onChange={(topicIds) => save.mutate({ topicIds })} />
+      {/* Who they follow (FR-12): features/schedule/FollowingSection.tsx */}
+      <FollowingSection />
       <AlertsSection alerts={settings.alerts} onChange={(alerts) => save.mutate({ alerts })} />
       <AppearanceSection />
       <LeaveSection onDeleted={onDeleted} />

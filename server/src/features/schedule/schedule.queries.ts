@@ -150,6 +150,21 @@ export class ScheduleQueries {
     });
   }
 
+  /**
+   * Everyone the user follows, A to Z. A publisher that's no longer approved
+   * is left out, the same as everywhere else (NFR-4).
+   */
+  async findFollowing(
+    userId: string,
+  ): Promise<{ id: string; name: string; type: 'SHUL' | 'MAGGID_SHIUR' }[]> {
+    const follows = await this.prisma.follow.findMany({
+      where: { userId, publisher: { approved: true } },
+      select: { publisher: { select: { id: true, name: true, type: true } } },
+      orderBy: { publisher: { name: 'asc' } },
+    });
+    return follows.map((follow) => follow.publisher);
+  }
+
   /** Nothing happens if they weren't following. */
   async unfollow(userId: string, publisherId: string): Promise<void> {
     await this.prisma.follow.deleteMany({ where: { userId, publisherId } });

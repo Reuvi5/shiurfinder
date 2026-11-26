@@ -2,7 +2,7 @@
 // here needs an account, and only ever shows the signed-in user's own saves
 // and follows (NFR-5).
 
-import type { ShiurListItem } from './common';
+import type { PublisherType, ShiurListItem } from './common';
 
 /** "This date" or "Every week" (FR-11). A one-time (featured) shiur only has "This date". */
 export type SaveScope = 'ONE_DATE' | 'EVERY_WEEK';
@@ -24,6 +24,18 @@ export interface SaveStatus {
 /** GET, PUT and DELETE /follows/:publisherId response (FR-12). */
 export interface FollowStatus {
   following: boolean;
+}
+
+/** One shul or maggid shiur the user follows, for the list on the account page (FR-12). */
+export interface FollowedPublisher {
+  id: string;
+  name: string;
+  type: PublisherType;
+}
+
+/** GET /follows response: everyone the user follows, A to Z. */
+export interface FollowingResult {
+  publishers: FollowedPublisher[];
 }
 
 /** One date on My Schedule: a list row, plus why it's there and what a calendar needs. */

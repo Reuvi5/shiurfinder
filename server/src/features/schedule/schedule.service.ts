@@ -6,6 +6,7 @@
 
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  FollowingResult,
   FollowStatus,
   MyScheduleResult,
   SaveScope,
@@ -90,6 +91,11 @@ export class ScheduleService {
   async unfollow(userId: string, publisherId: string): Promise<FollowStatus> {
     await this.queries.unfollow(userId, publisherId);
     return { following: false };
+  }
+
+  /** Everyone the user follows, A to Z, for the account page (FR-12). */
+  async following(userId: string): Promise<FollowingResult> {
+    return { publishers: await this.queries.findFollowing(userId) };
   }
 
   // ---------------------------------------------------------------- My Schedule (FR-11)

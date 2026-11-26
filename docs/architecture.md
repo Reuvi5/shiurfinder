@@ -57,7 +57,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
         SignUpPage.tsx         /sign-up : makes the account, then "check your email"
         ForgotPasswordPage.tsx /forgot-password : emails a link to choose a new password
         ResetPasswordPage.tsx  /reset-password?token=… : where that link leads; sets the new one
-        AccountPage.tsx        /account : name, topics, alerts, dark mode, sign out, delete
+        AccountPage.tsx        /account : name, topics, who they follow, alerts, dark mode, sign out, delete
         AccountButton.tsx      the dark mode switch, and "Sign in" or the user's name, on the map screen
         useDarkMode.ts         light or dark for every page; dark-mode.ts decides which
         account.search.ts      ?redirect= and ?error=, and that a redirect stays on our site
@@ -84,6 +84,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
         SaveButton.tsx         Save on a shiur ("This date" / "Every week"); used by ShiurInfo
         FollowButton.tsx       Follow on a shul or maggid shiur; used by ShulCard and PublisherHeader
         MyScheduleLink.tsx     the "My Schedule" link in the map's header, once signed in
+        FollowingSection.tsx   "Shuls and maggidei shiur I follow", with Unfollow, on /account
         SignInLink.tsx         what Save and Follow show a guest: sign in, then come back
         schedule.format.ts     why each row is there, the days, and the one calendar file
         schedule.api.ts        its calls and hooks
