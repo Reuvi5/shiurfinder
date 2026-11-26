@@ -165,19 +165,21 @@ export function SidePanel({
       )}
 
       <header className="space-y-3 border-b border-slate-200 p-4 dark:border-slate-800">
+        {/* Two rows: everything in one row didn't fit in the panel, and the
+            end of it (the user's name) was cut off behind the map. */}
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">ShiurFinder</h1>
-          <div className="flex items-center gap-2">
-            {/* The publisher portal (FR-20). */}
-            <Link
-              to="/portal"
-              className="rounded-md border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
-            >
-              + Post a shiur
-            </Link>
-            <MyScheduleLink />
-            <AccountButton />
-          </div>
+          <h1 className="shrink-0 text-lg font-semibold">ShiurFinder</h1>
+          <AccountButton />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <MyScheduleLink />
+          {/* The publisher portal (FR-20). */}
+          <Link
+            to="/portal"
+            className="whitespace-nowrap rounded-md border border-slate-300 px-2.5 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
+          >
+            + Post a shiur
+          </Link>
         </div>
 
         <input
