@@ -5,13 +5,28 @@
 // later means adding one route below.
 
 import { Outlet, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { AccountPage } from './features/account/AccountPage';
+import { parseAccountSearch, parseResetSearch } from './features/account/account.search';
+import { ForgotPasswordPage } from './features/account/ForgotPasswordPage';
+import { ResetPasswordPage } from './features/account/ResetPasswordPage';
+import { SignInPage } from './features/account/SignInPage';
+import { SignUpPage } from './features/account/SignUpPage';
+import { DarkModeSync } from './features/account/useDarkMode';
 import { MapScreen } from './features/map/MapScreen';
 import { parseMapSearch } from './features/map/map.search';
 import { PortalPage } from './features/publisher-portal/PortalPage';
 import { PublisherPage } from './features/publisher-page/PublisherPage';
 import { ShiurPage } from './features/shiur-page/ShiurPage';
 
-const rootRoute = createRootRoute({ component: () => <Outlet /> });
+/** Every page. DarkModeSync puts the user's light or dark mode on it (FR-4). */
+const rootRoute = createRootRoute({
+  component: () => (
+    <>
+      <DarkModeSync />
+      <Outlet />
+    </>
+  ),
+});
 
 /** / : the map home screen (FR-5). ?shul=&shiur= say what's open (map.search.ts). */
 const mapRoute = createRoute({
@@ -49,12 +64,55 @@ const shiurRoute = createRoute({
   component: ShiurPage,
 });
 
+/** /sign-in?redirect=/shiur/456 : sign in, then go back to that page (FR-2) */
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  component: SignInPage,
+  validateSearch: parseAccountSearch,
+});
+
+/** /sign-up?redirect=/shiur/456 : create an account (FR-2) */
+const signUpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-up',
+  component: SignUpPage,
+  validateSearch: parseAccountSearch,
+});
+
+/** /account : the signed-in user's settings (FR-4) */
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account',
+  component: AccountPage,
+});
+
+/** /forgot-password : email a link to choose a new password (FR-2) */
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/forgot-password',
+  component: ForgotPasswordPage,
+});
+
+/** /reset-password?token=… : choose the new password; the email's link opens it (FR-2) */
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/reset-password',
+  component: ResetPasswordPage,
+  validateSearch: parseResetSearch,
+});
+
 const routeTree = rootRoute.addChildren([
   mapRoute,
   portalRoute,
   publisherRoute,
   maggidRoute,
   shiurRoute,
+  signInRoute,
+  signUpRoute,
+  accountRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
 ]);
 
 export const router = createRouter({ routeTree });

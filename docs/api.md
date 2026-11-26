@@ -29,10 +29,13 @@ needs an account (`@UseGuards(SignedInGuard)`, see `server/src/core/auth/`).
 | `GET /follows/:publisherId` | Is the user following this shul or maggid shiur | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |
 | `PUT /follows/:publisherId` | Follow (FR-12). Following twice is fine | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN`, `PUBLISHER_NOT_FOUND` |
 | `DELETE /follows/:publisherId` | Unfollow (FR-12) | Yes | none | `FollowStatus` (schedule.ts) | `NOT_SIGNED_IN` |
-| `/auth/...` | Sign up, sign in, sign out, who is signed in (FR-2). Answered by Better Auth, not our code | No | see [Better Auth's list](https://www.better-auth.com/docs/concepts/api) | Better Auth's own | Better Auth's own |
+| `GET /account` | The signed-in user's settings, and every topic they can pick (FR-4) | Yes | none | `AccountSettings` (account.ts) | `NOT_SIGNED_IN` |
+| `PATCH /account` | Change some settings; anything left out stays. Returns all of them (FR-4) | Yes | body: `AccountChanges` (account.ts) | `AccountSettings` (account.ts) | `NOT_SIGNED_IN`, `INVALID_REQUEST` (also for a topic that doesn't exist) |
+| `DELETE /account` | Delete the account and all its personal data; signs them out (FR-4) | Yes | none | nothing (204) | `NOT_SIGNED_IN` |
+| `/auth/...` | Sign up, sign in, sign out, who is signed in, the email link, password reset (FR-2). Answered by Better Auth, not our code. Signing in needs a verified email | No | see [Better Auth's list](https://www.better-auth.com/docs/concepts/api) | Better Auth's own | Better Auth's own, e.g. `EMAIL_NOT_VERIFIED`, `INVALID_EMAIL_OR_PASSWORD` (their wording is in `web/src/core/api.ts` too) |
 
-The portal is open to everyone until accounts are built. Then only a shul's
-own team may post for it (NFR-4).
+The portal is open to everyone until teams are built (FR-18). Then only a
+shul's own team may post for it (NFR-4).
 
 An unapproved shul, maggid shiur or shiur answers the same "not found" as a
 missing one, so nobody can tell it exists before a moderator approves it (NFR-4).
@@ -75,6 +78,8 @@ wording to `web/src/core/api.ts`.
 | Google Maps directions link | The Directions buttons | none (a plain link) | Only that button |
 | Google Calendar link and .ics file | Add to Calendar on the shiur page (FR-13) | none (a link, and a file the website builds) | Only those buttons |
 | Better Auth | Accounts and sign-in, inside our own server | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `WEB_ORIGIN` | The real server won't start without the secret |
+| Google sign-in | "Continue with Google" on the sign-in and sign-up pages (FR-2). Google Cloud project `shiurfinder-515904`, owned by Oriel | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The button says it isn't available; email sign-in still works. While Google's app is in testing, only its test users (up to 100, added on the project's Audience page) can sign in. Publishing needs a hosted site with privacy and terms pages |
+| Amazon SES | Account emails: verification, "already have an account", password reset (FR-2). `core/auth/auth.email.ts` | `SES_FROM_EMAIL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Without all four, the links are printed in the server console. If SES fails, it's logged and sign-up still works ("Send it again"). While SES is in its sandbox it only sends to verified addresses |
 | AWS RDS (PostgreSQL + PostGIS) | The shared database | `DATABASE_URL`, plus your IP on its firewall | The app hangs with no error |
 
 The Hebrew date uses Node's built-in `Intl`, so it needs no service.
@@ -83,10 +88,8 @@ The Hebrew date uses Node's built-in `Intl`, so it needs no service.
 
 | Service             | Will be used for                                         |
 | ------------------- | -------------------------------------------------------- |
-| Amazon SES          | Account emails: verification, password reset, approvals  |
 | AWS SNS             | Alert and reminder emails                                |
 | web-push            | Browser notifications                                    |
-| Google sign-in      | Signing in with Google (through Better Auth)             |
 | Google Routes API   | Walking and driving times                                |
 | Amazon S3           | Flyers, shul logos and maggid shiur photos               |
 | Render              | Hosting the website and server, kept awake by an uptime monitor |

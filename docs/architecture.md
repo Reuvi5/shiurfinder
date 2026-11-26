@@ -27,10 +27,11 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       shiur-page/              one date of a shiur (FR-9): /shiur-page/:occurrenceId
       publishers/              shul and maggid shiur pages (FR-10): /publishers/:id
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
+      account/                 account settings (FR-4): GET, PATCH and DELETE /account
       schedule/                saves, follows, My Schedule (FR-11, FR-12): /schedule, /saves/..., /follows/...
       health/                  /health: is the server up, can it reach the database
     core/                    code every feature uses
-      auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser()
+      auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser(); auth.email.ts: its emails
       config/                  which website addresses may call the server
       database/                the one Prisma connection; test-db.setup.ts readies the test database
       errors/                  error.filter.ts: turns every error into { code, message }
@@ -44,13 +45,24 @@ web/                       The website (React + Vite). Runs on http://localhost:
     App.tsx                  loads Google Maps and the router
     routes.tsx               which page each web address shows
     core/                    code every feature uses
-      api.ts                   get() and post() to the server; the error messages users see
+      api.ts                   get(), post(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
       config.ts                settings from .env (server URL, Maps key, Map ID)
     components/              pieces several features use
       ShiurRow.tsx             one shiur in a list
       MapPopup.tsx             a popup below or above a map pin
     features/
+      account/               sign in, sign up (FR-2) and account settings (FR-4)
+        SignInPage.tsx         /sign-in?redirect=… : signs in, then goes back to that page
+        SignUpPage.tsx         /sign-up : makes the account, then "check your email"
+        ForgotPasswordPage.tsx /forgot-password : emails a link to choose a new password
+        ResetPasswordPage.tsx  /reset-password?token=… : where that link leads; sets the new one
+        AccountPage.tsx        /account : name, topics, alerts, dark mode, sign out, delete
+        AccountButton.tsx      the dark mode switch, and "Sign in" or the user's name, on the map screen
+        useDarkMode.ts         light or dark for every page; dark-mode.ts decides which
+        account.search.ts      ?redirect= and ?error=, and that a redirect stays on our site
+        account.api.ts         its calls; account.errors.ts turns Better Auth's errors into ours
+        GoogleButton.tsx       "Continue with Google", on the sign-in and sign-up pages
       map/                   the map screen
         MapScreen.tsx          the screen; runs the one search both halves use
         SidePanel.tsx          left half: search, filters, Weekly and Featured lists
@@ -123,7 +135,7 @@ To add a feature, copy that layout, then add the new module to `imports` in
 and helpers, including `map.api.ts`, its calls to the server. Only things used by
 several features live outside it:
 
-- `core/api.ts`: `get()` and `post()` for sending a request, and the error messages users see.
+- `core/api.ts`: `get()`, `post()`, `patch()` and `del()` for sending a request, and the error messages users see.
 - `core/config.ts`: values from `.env`, including the Map ID. Pins and popups are
   Advanced Markers, which only draw on a map with a real Map ID, so every `<Map>`
   passes `mapId={MAP_ID}`.
@@ -188,9 +200,9 @@ room, topic or language, then the shiur and its dates. A featured shiur gets one
 date; a weekly one gets 8 weeks of dates (the nightly job in the design doc will keep
 them topped up). The map reads the same tables, so the shiur is on it as soon as the
 request returns. The form then clears TanStack Query's cache so the map doesn't show
-old results. There's no sign-in yet, so new shuls and maggidei shiur are approved
-straight away. Once accounts are built, only the shul's team may post for it, and new
-ones wait for a moderator (NFR-4).
+old results. There are no teams or moderators yet, so new shuls and maggidei shiur are approved
+straight away. Once teams are built (FR-18), only the shul's team may post for it, and new
+ones wait for a moderator (FR-23, NFR-4).
 
 **Saves, follows and My Schedule (FR-11, FR-12).** `server/src/features/schedule/`.
 Every route needs an account, and the user always comes from `@CurrentUser()`,
@@ -232,15 +244,79 @@ A guest gets `401 NOT_SIGNED_IN`, which the website shows as "Sign in to do that
 The guard only checks that *someone* is signed in. Whether *this* person may change
 *this* shul's shiurim is up to the feature's service (NFR-4).
 
+**Signing in needs a verified email.** Sign-up emails a link and doesn't sign
+anyone in. Opening the link (within an hour) verifies the email, signs them in,
+and goes to `/sign-in?redirect=…`, which passes them on to the page they came
+from. Signing in before that is refused with `EMAIL_NOT_VERIFIED` and sends a
+new link. The emails are in `core/auth/auth.email.ts`; until Amazon SES is set
+up they're printed in the server console, so copy the link from there.
+
+Because of this, sign-up never says "Email already in use": a taken email gets
+the same "check your email" answer, so nobody can find out who has an account.
+The owner of that email is told someone tried instead. This goes against the
+SRS's example error for FR-2, on purpose.
+
 **On the website**, `core/auth.ts` has `useCurrentUser()` (who is signed in, or
-null) and `authClient` (`authClient.signIn.email(...)`, `authClient.signOut()`).
+null). The pages are in `features/account/`. To send a guest to sign in and
+back again (FR-1):
+
+```tsx
+const here = useRouterState({ select: (state) => state.location.href });
+<Link to="/sign-in" search={{ redirect: here }}>Sign in</Link>
+```
+
+`safeRedirect()` (`account.search.ts`) only goes back to a page on our own
+site, so a link can't send someone who just signed in to a fake copy of it.
 
 **In API tests**, `signUp(app, data)` from `core/testing/test-app.ts` makes a
-user and returns the `Cookie` to send as them. SQL tests that just need a user
-row use `data.user()`.
+verified user and returns the `Cookie` to send as them. SQL tests that just
+need a user row use `data.user()`.
 
-**Not built yet:** verification and password reset emails, Google sign-in, and
-the sign-in pages.
+**Google sign-in.** "Continue with Google" (`GoogleButton.tsx`) sends the
+browser to Google, which sends it back through `/auth/callback/google` to
+`/sign-in?redirect=…`, signed in. It's on only when `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET` are set (`googleSignIn()` in `auth.config.ts`); without
+them the button says so and email still works. Google's emails count as
+verified. A Google account is linked to an existing account with the same
+email only if that account is already verified, so nobody can sign up with
+someone else's Gmail and wait for them to use Google. If it fails, Google's
+`?error=` is worded by `redirectError()` (`account.errors.ts`).
+
+**Forgot password.** "Forgot password?" on the sign-in page goes to
+`/forgot-password`, which emails a link (printed in the console, like the
+verification link). It answers the same whether or not the email has an
+account. The link works once, for an hour, and goes through the server to
+`/reset-password?token=…`, or `?error=INVALID_TOKEN`. A new password signs them
+out everywhere and also marks the email verified (the link proves it's theirs).
+An account made with Google can set a password this way too. Deleting an
+account also deletes its unused reset links.
+
+**Account emails** (`auth.email.ts`) go through Amazon SES once its four values
+are in `.env`; until then they're printed in the server console. A failed send
+is logged (never with the link) and the request carries on, so sign-up works
+with SES down.
+
+## Account settings (FR-4)
+
+`/account` shows the signed-in user's settings from `GET /account`. Each change
+saves on its own with `PATCH /account`, which takes only the fields that
+changed and returns all of them. The user id always comes from the login, never
+the request, so nobody can see or change someone else's account. `UserTopic` has
+no foreign key to `Topic`, so the service checks picked topics exist, and leaves
+out ones removed since.
+
+**Deleting** (`DELETE /account`) deletes the `User` row. The database removes
+everything else of theirs with it (`onDelete: Cascade` in `schema.prisma`):
+sessions, logins, saves, follows, topics, reports, alerts and team places. Change
+history keeps the change but forgets who made it. Add a new table that points at
+a user with `onDelete: Cascade` too, or deleting stops removing all their data
+(FR-4), and add it to the test in `account.db.test.ts`.
+
+**Dark mode** is one choice for every page: the `dark` class on `<html>`, which
+Tailwind's `dark:` styles look for. It's kept in the browser, so guests have it
+too, and copied into the account at sign-up. Signed in, the account's choice
+wins. `index.html` applies it before the page draws, so it doesn't flash white.
+Every new page needs `dark:` styles, or it looks broken in dark mode.
 
 ## Database notes
 
@@ -274,8 +350,8 @@ extension, so "gemora" still finds "Gemara".
 
 **Tables not used yet.** `schema.prisma` already has the tables for reports
 and alerts from the design document. Used so far: Publisher, Room, Shiur,
-Occurrence, Topic, Language and Audience, SavedShiur and Follow, and for login
-User, Session, Account and Verification.
+Occurrence, Topic, Language and Audience, SavedShiur and Follow, for login
+User, Session, Account and Verification, and UserTopic for account settings.
 
 ## Privacy rules the code follows
 

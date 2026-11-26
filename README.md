@@ -73,6 +73,19 @@ Open `.env` and fill in:
 3. **`BETTER_AUTH_SECRET`**: any long random text, for login cookies. Make one
    with `node -e "console.log(crypto.randomUUID())"`. Optional on your own
    computer, required on the real server.
+4. **`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`**: for "Continue with Google".
+   Ask Oriel for them. Optional: without them the button says it isn't
+   available, and email sign-in still works. Google only lets in the Gmail
+   addresses on the test user list until we publish it (`docs/api.md`): ask
+   Oriel to add yours.
+   If Google sends you back with "Google sign-in didn't work" and the server
+   log says `unable to get local issuer certificate` (a network or antivirus
+   filter), start with `NODE_OPTIONS=--use-system-ca npm run dev`.
+5. **The four SES values** (`SES_FROM_EMAIL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
+   `AWS_SECRET_ACCESS_KEY`): for real verification and password emails. Ask
+   the teammate who set up SES. Optional: without all four, the links are
+   printed in the server console instead. While SES is in its "sandbox", it
+   only sends to email addresses verified in SES.
 
 Then:
 

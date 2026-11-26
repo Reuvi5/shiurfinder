@@ -13,6 +13,7 @@ import { MapModule } from './features/map/map.module';
 import { ShiurPageModule } from './features/shiur-page/shiur-page.module';
 import { PublishersModule } from './features/publishers/publishers.module';
 import { PortalModule } from './features/portal/portal.module';
+import { AccountModule } from './features/account/account.module';
 import { ScheduleModule } from './features/schedule/schedule.module';
 
 @Module({
@@ -25,6 +26,7 @@ import { ScheduleModule } from './features/schedule/schedule.module';
     ShiurPageModule,
     PublishersModule,
     PortalModule,
+    AccountModule,
     ScheduleModule,
   ],
   controllers: [HealthController],
