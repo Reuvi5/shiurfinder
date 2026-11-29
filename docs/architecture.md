@@ -16,7 +16,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
     main.ts                  starts the server
     app.setup.ts             settings both the real server and the test server get
     app.module.ts            the list of features the server is made of
-    features/                one folder per feature (anything with routes)
+    features/                each feature's own routes and logic
       map/                     the map (FR-5): the pattern every feature copies
         map.controller.ts        routes: /map/search, /map/filters, /map/shul/:id/today
         map.validation.ts        what a request is allowed to contain
@@ -29,7 +29,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
       account/                 account settings (FR-4): GET, PATCH and DELETE /account
       health/                  /health: is the server up, can it reach the database
-    core/                    code every feature uses
+    core/                    shared logic every feature uses
       auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser(); auth.email.ts: its emails
       config/                  which website addresses may call the server
       database/                the one Prisma connection; test-db.setup.ts readies the test database
@@ -43,14 +43,14 @@ web/                       The website (React + Vite). Runs on http://localhost:
     main.tsx                 starts the website
     App.tsx                  loads Google Maps and the router
     routes.tsx               which page each web address shows
-    core/                    code every feature uses
+    core/                    shared logic every feature uses
       api.ts                   get(), post(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
       config.ts                settings from .env (server URL, Maps key, Map ID)
-    components/              pieces several features use
+    components/              shared UI used by several features
       ShiurRow.tsx             one shiur in a list
       MapPopup.tsx             a popup below or above a map pin
-    features/
+    features/                each feature's own pages, UI and logic
       account/               sign in, sign up (FR-2) and account settings (FR-4)
         SignInPage.tsx         /sign-in?redirect=… : signs in, then goes back to that page
         SignUpPage.tsx         /sign-up : makes the account, then "check your email"
@@ -79,8 +79,8 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
 
-shared/                    the types the server and website send each other
-  common.ts                  types several features use, and the error shape
+shared/                    the data types the server and website both use, so they always agree on what's sent
+  common.ts                  data types several features use, and the error shape
   index.ts                   lists every file here
   <feature>.ts               one file per feature, e.g. map.ts
 
