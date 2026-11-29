@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { MapPin, ShiurListItem } from '@shiurfinder/shared';
 import { MapPopup } from '../../components/MapPopup';
+import { ShulLink } from '../../components/PublisherLink';
 import { messageFor } from '../../core/api';
 import { fetchShulToday } from './map.api';
 import { ShiurRow } from '../../components/ShiurRow';
@@ -34,7 +35,9 @@ export function ShulCard({
     <MapPopup position={{ lat: pin.lat, lng: pin.lng }} onClose={onClose}>
       <div className="space-y-2">
         <div>
-          <h2 className="font-semibold text-slate-900">{pin.name}</h2>
+          <h2 className="font-semibold">
+            <ShulLink id={pin.publisherId}>{pin.name}</ShulLink>
+          </h2>
           <p className="text-xs text-slate-500">
             {pin.distanceMiles.toFixed(1)} mi · {pin.upcomingCount} upcoming
           </p>
