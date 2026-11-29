@@ -16,13 +16,14 @@ shuls and maggidei shiur get one place to post and update their schedules.
 server/                The API (NestJS). Runs on http://localhost:3000
   prisma/                the tables (schema.prisma), migrations/, demo data (seed.ts)
   scripts/               guard-local-db.js: stops commands that could wipe the shared database
-  src/features/          one folder per feature, e.g. map/
-  src/core/              code every feature uses: login, settings, database, errors, time, test helpers
+  src/features/          each feature's own routes and logic, e.g. map/ finds shiurim near you
+  src/core/              shared logic every feature uses, e.g. login and the database connection
 web/                   The website (React + Vite). Runs on http://localhost:5173
-  src/features/          one folder per feature, e.g. map/
-  src/core/              code every feature uses: server calls, login, settings
-  src/components/        pieces several features use
-shared/                the types the server and website send each other, one file per feature
+  src/features/          each feature's own pages, UI and logic, e.g. map/ is the home screen
+  src/components/        shared UI used by several features, e.g. ShiurRow (one shiur in a list)
+  src/core/              shared logic every feature uses, e.g. server calls and who's signed in
+shared/                the data types the server and website both use, so they always agree
+                       on what's sent; one file per feature
 docs/                  SRS, design doc, architecture, API, progress
 ```
 
