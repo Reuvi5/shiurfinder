@@ -52,12 +52,6 @@ export function formatLength(minutes: number): string {
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
 
-/** e.g. "Beth Aaron · 950 Queen Anne Rd, Teaneck, NJ". */
-export function formatPlace(details: ShiurDetails): string | null {
-  const parts = [details.shul?.name, details.shul?.address].filter(Boolean);
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
 // ---------------------------------------------------------------- now, soon, over
 
 /**

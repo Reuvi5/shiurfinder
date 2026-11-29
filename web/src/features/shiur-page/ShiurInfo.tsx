@@ -4,6 +4,7 @@
 // and ShiurPage (its own web address) both use it, so they always match.
 
 import { useEffect, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import type { ShiurDetails } from '@shiurfinder/shared';
 import { ReportButton } from '../reports/ReportButton';
 import { ReportNotice } from '../reports/ReportNotice';
@@ -12,7 +13,6 @@ import {
   directionsUrl,
   formatDate,
   formatDays,
-  formatPlace,
   formatTime,
   googleCalendarUrl,
   shiurPageUrl,
@@ -23,8 +23,10 @@ import {
 /** How often the badge re-checks the clock, so "in 20 min" counts down. */
 const TICK_MS = 30_000;
 
+/** The shul and maggid shiur names: links to their pages (FR-10). */
+const NAME_LINK = 'underline-offset-2 hover:underline';
+
 export function ShiurInfo({ details }: { details: ShiurDetails }) {
-  const place = formatPlace(details);
   const days = formatDays(details.daysOfWeek);
   const now = useNow();
   const when = timing(details, now);
@@ -42,7 +44,13 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
         </div>
         <h2 className="text-xl font-semibold leading-snug">{details.title}</h2>
         {details.maggidShiur && (
-          <p className="text-slate-700 dark:text-slate-300">{details.maggidShiur.name}</p>
+          <Link
+            to="/maggid/$id"
+            params={{ id: details.maggidShiur.id }}
+            className={`block w-fit text-slate-700 dark:text-slate-300 ${NAME_LINK}`}
+          >
+            {details.maggidShiur.name}
+          </Link>
         )}
       </header>
 
@@ -56,7 +64,14 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
           {days && <span className="block text-xs text-slate-500">{days}</span>}
         </Fact>
         <Fact label="Time">{formatTime(details)}</Fact>
-        {place && <Fact label="Where">{place}</Fact>}
+        {details.shul && (
+          <Fact label="Where">
+            <Link to="/shul/$id" params={{ id: details.shul.id }} className={NAME_LINK}>
+              {details.shul.name}
+            </Link>
+            {details.shul.address && ` · ${details.shul.address}`}
+          </Fact>
+        )}
         {details.room && <Fact label="Room">{details.room}</Fact>}
         {details.distanceMiles !== null && (
           <Fact label="Distance">{details.distanceMiles.toFixed(1)} mi</Fact>
