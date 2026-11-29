@@ -4,8 +4,8 @@
 // and ShiurPage (its own web address) both use it, so they always match.
 
 import { useEffect, useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import type { ShiurDetails } from '@shiurfinder/shared';
+import { MaggidLink, ShulLink } from '../../components/PublisherLink';
 import { ReportButton } from '../reports/ReportButton';
 import { ReportNotice } from '../reports/ReportNotice';
 import {
@@ -22,9 +22,6 @@ import {
 
 /** How often the badge re-checks the clock, so "in 20 min" counts down. */
 const TICK_MS = 30_000;
-
-/** The shul and maggid shiur names: links to their pages (FR-10). */
-const NAME_LINK = 'underline-offset-2 hover:underline';
 
 export function ShiurInfo({ details }: { details: ShiurDetails }) {
   const days = formatDays(details.daysOfWeek);
@@ -44,13 +41,9 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
         </div>
         <h2 className="text-xl font-semibold leading-snug">{details.title}</h2>
         {details.maggidShiur && (
-          <Link
-            to="/maggid/$id"
-            params={{ id: details.maggidShiur.id }}
-            className={`block w-fit text-slate-700 dark:text-slate-300 ${NAME_LINK}`}
-          >
+          <MaggidLink id={details.maggidShiur.id} className="block w-fit">
             {details.maggidShiur.name}
-          </Link>
+          </MaggidLink>
         )}
       </header>
 
@@ -66,9 +59,7 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
         <Fact label="Time">{formatTime(details)}</Fact>
         {details.shul && (
           <Fact label="Where">
-            <Link to="/shul/$id" params={{ id: details.shul.id }} className={NAME_LINK}>
-              {details.shul.name}
-            </Link>
+            <ShulLink id={details.shul.id}>{details.shul.name}</ShulLink>
             {details.shul.address && ` · ${details.shul.address}`}
           </Fact>
         )}

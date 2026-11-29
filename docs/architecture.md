@@ -51,6 +51,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
     components/              shared UI used by several features
       ShiurRow.tsx             one shiur in a list
       MapPopup.tsx             a popup below or above a map pin
+      PublisherLink.tsx        a shul's or maggid shiur's name as a link to their page
     features/                each feature's own pages, UI and logic
       account/               sign in, sign up (FR-2) and account settings (FR-4)
         SignInPage.tsx         /sign-in?redirect=… : signs in, then goes back to that page
