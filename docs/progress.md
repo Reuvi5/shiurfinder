@@ -58,6 +58,7 @@ Things the design doc plans that aren't one FR.
 | Image uploads to Amazon S3 (flyers, logos, photos)           | Not started | Needed by FR-6, FR-9, FR-10, FR-20                                       |
 | Hosting on Render, with an uptime monitor and our own domain | Not started | Publishing Google sign-in (FR-2) waits for this: Google needs a home page, privacy and terms pages on our domain |
 | Sentry error reports                                         | Not started |                                                                          |
+| Database status page (`/status`), not in the design doc      | Partly      | Shows whether the database answers. Asking AWS and Start need the AWS keys to have RDS permission; the school's AWS organization blocks it today |
 
 ## Non-functional requirements
 
