@@ -176,17 +176,17 @@ function calendarEvent(details: ShiurDetails) {
  * milliseconds. Both calendar formats want this; getting it wrong puts the
  * event at the wrong hour.
  */
-function utcStamp(date: Date): string {
+export function utcStamp(date: Date): string {
   return date.toISOString().replace(/[-:]|\.\d{3}/g, '');
 }
 
 /** Calendar files treat \ ; , and line breaks as special, so each gets a \ before it. */
-function icsText(text: string): string {
+export function icsText(text: string): string {
   return text.replace(/[\\;,]/g, (char) => `\\${char}`).replace(/\r?\n/g, '\\n');
 }
 
 /** Lines may be at most 75 characters; a longer one continues on a line starting with a space. */
-function foldLine(line: string): string {
+export function foldLine(line: string): string {
   const parts: string[] = [];
   for (let i = 0; i < line.length; i += 74) parts.push(line.slice(i, i + 74));
   return parts.join('\r\n ');

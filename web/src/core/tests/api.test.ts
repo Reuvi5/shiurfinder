@@ -1,9 +1,9 @@
-// patch() and del(): what they return or throw. The server is a small fake
+// put(), patch() and del(): what they return or throw. The server is a small fake
 // standing in for `fetch`, so no real network. The tests only check what
 // comes back, the way a feature would use them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, del, patch } from '../api';
+import { ApiRequestError, del, patch, put } from '../api';
 
 /**
  * A fake server with one account. PATCH /account changes its name (only when
@@ -68,6 +68,40 @@ describe('patch()', () => {
 
     expect(error).toBeInstanceOf(ApiRequestError);
     expect((error as ApiRequestError).code).toBe('NETWORK');
+  });
+});
+
+describe('put()', () => {
+  /** A fake /saves/1: PUT with a JSON scope saves it, PUT with no body is refused. */
+  function savesServer() {
+    return async (url: string, init: RequestInit = {}): Promise<Response> => {
+      const json = (init.headers as Record<string, string> | undefined)?.['Content-Type'];
+      if (new URL(url).pathname !== '/saves/1' || init.method !== 'PUT') {
+        return new Response('{"code":"NOT_FOUND"}', { status: 404 });
+      }
+      if (json !== 'application/json' || !init.body) {
+        return new Response('{"code":"INVALID_REQUEST"}', { status: 400 });
+      }
+      const { scope } = JSON.parse(String(init.body)) as { scope: string };
+      return new Response(JSON.stringify({ everyWeek: scope === 'EVERY_WEEK' }), { status: 200 });
+    };
+  }
+
+  it('sends the body as JSON and returns the reply', async () => {
+    vi.stubGlobal('fetch', vi.fn(savesServer()));
+    expect(await put('/saves/1', { scope: 'EVERY_WEEK' })).toEqual({ everyWeek: true });
+  });
+
+  it('can send no body at all (e.g. PUT /follows/:id)', async () => {
+    vi.stubGlobal('fetch', vi.fn(savesServer()));
+    await expect(put('/saves/1')).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+  });
+
+  it("throws the server's error code", async () => {
+    vi.stubGlobal('fetch', vi.fn(savesServer()));
+    await expect(put('/saves/2', { scope: 'ONE_DATE' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 });
 

@@ -14,6 +14,7 @@ import { ShiurPageModule } from './features/shiur-page/shiur-page.module';
 import { PublishersModule } from './features/publishers/publishers.module';
 import { PortalModule } from './features/portal/portal.module';
 import { AccountModule } from './features/account/account.module';
+import { ScheduleModule } from './features/schedule/schedule.module';
 import { ReportsModule } from './features/reports/reports.module';
 import { DbStatusModule } from './features/db-status/db-status.module';
 
@@ -28,6 +29,7 @@ import { DbStatusModule } from './features/db-status/db-status.module';
     PublishersModule,
     PortalModule,
     AccountModule,
+    ScheduleModule,
     ReportsModule,
     DbStatusModule,
   ],

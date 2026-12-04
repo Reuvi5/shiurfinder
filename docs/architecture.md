@@ -28,6 +28,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       publishers/              shul and maggid shiur pages (FR-10): /publishers/:id
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
       account/                 account settings (FR-4): GET, PATCH and DELETE /account
+      schedule/                saves, follows, My Schedule (FR-11, FR-12): /schedule, /saves/..., /follows/...
       reports/                 reporting a date isn't happening (FR-16): GET and POST /reports/:occurrenceId
       health/                  /health: is the server up, can it reach the database
       db-status/               /db-status: is the AWS database up, and starting it (db-status.aws.ts talks to AWS)
@@ -46,7 +47,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
     App.tsx                  loads Google Maps and the router
     routes.tsx               which page each web address shows
     core/                    shared logic every feature uses
-      api.ts                   get(), post(), patch() and del() to the server; the error messages users see
+      api.ts                   get(), post(), put(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
       config.ts                settings from .env (server URL, Maps key, Map ID)
     components/              shared UI used by several features
@@ -59,7 +60,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
         SignUpPage.tsx         /sign-up : makes the account, then "check your email"
         ForgotPasswordPage.tsx /forgot-password : emails a link to choose a new password
         ResetPasswordPage.tsx  /reset-password?token=… : where that link leads; sets the new one
-        AccountPage.tsx        /account : name, topics, alerts, dark mode, sign out, delete
+        AccountPage.tsx        /account : name, topics, who they follow, alerts, dark mode, sign out, delete
         AccountButton.tsx      the dark mode switch, and "Sign in" or the user's name, on the map screen
         useDarkMode.ts         light or dark for every page; dark-mode.ts decides which
         account.search.ts      ?redirect= and ?error=, and that a redirect stays on our site
@@ -81,6 +82,15 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-page/        shul page (/shul/:id) and maggid shiur page (/maggid/:id)
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
+      schedule/              saves, follows and My Schedule (FR-11, FR-12, FR-13)
+        SchedulePage.tsx       /schedule : the next 14 days, by day, with "Add all" to Google or Apple / Outlook
+        SaveButton.tsx         Save on a shiur ("This date" / "Every week"); used by ShiurInfo
+        FollowButton.tsx       Follow on a shul or maggid shiur; used by ShulCard and PublisherHeader
+        MyScheduleLink.tsx     the "My Schedule" link in the map's header, once signed in
+        FollowingSection.tsx   "Shuls and maggidei shiur I follow", with Unfollow, on /account
+        SignInLink.tsx         what Save and Follow show a guest: sign in, then come back
+        schedule.format.ts     why each row is there, the days, and the one calendar file
+        schedule.api.ts        its calls and hooks
       reports/               the Report button and the "unverified report" notice (FR-16)
       db-status/             /status (is the database up, Start button), the red "database is down" bar, and the account page's Database button
 
@@ -109,7 +119,7 @@ compile instead of breaking at runtime.
 
 ## Server: one folder per feature, three layers per folder
 
-Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/` and `reports/` today) has the same files:
+Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/`, `reports/` and `schedule/` today) has the same files:
 
 | File                 | Its job                                                         | Should never     |
 | -------------------- | --------------------------------------------------------------- | ---------------- |
@@ -139,7 +149,7 @@ To add a feature, copy that layout, then add the new module to `imports` in
 and helpers, including `map.api.ts`, its calls to the server. Only things used by
 several features live outside it:
 
-- `core/api.ts`: `get()`, `post()`, `patch()` and `del()` for sending a request, and the error messages users see.
+- `core/api.ts`: `get()`, `post()`, `put()`, `patch()` and `del()` for sending a request, and the error messages users see.
 - `core/config.ts`: values from `.env`, including the Map ID. Pins and popups are
   Advanced Markers, which only draw on a map with a real Map ID, so every `<Map>`
   passes `mapId={MAP_ID}`.
@@ -207,6 +217,32 @@ request returns. The form then clears TanStack Query's cache so the map doesn't 
 old results. There are no teams or moderators yet, so new shuls and maggidei shiur are approved
 straight away. Once teams are built (FR-18), only the shul's team may post for it, and new
 ones wait for a moderator (FR-23, NFR-4).
+
+**Saves, follows and My Schedule (FR-11, FR-12).** `server/src/features/schedule/`.
+Every route needs an account, and the user always comes from `@CurrentUser()`,
+so nobody can read or change someone else's (NFR-5). A save is one `SavedShiur`
+row: "this date" has the `occurrenceId`, "every week" leaves it empty and
+covers every date of the shiur. The database's unique rule doesn't stop two
+"every week" rows (it counts every empty `occurrenceId` as different), so
+`addSave` checks first. A one-time shiur can only be saved for its date
+(`NOT_WEEKLY`). `GET /schedule` is one query: the next 14 days of saved dates,
+every date of "every week" saves, and every date of followed shuls and maggidei
+shiur, each marked with why it's there. Changed and cancelled dates stay in,
+with the publisher's reason, so the page can highlight them.
+
+On the website it's `web/src/features/schedule/`. Save and Follow send a guest
+to `/sign-in?redirect=` and back (FR-1). Their status queries are keyed by the
+user's id, so after switching accounts nothing from the last person shows
+(NFR-5). Saving "every week" changes every date of the shiur, so it asks every
+date's status again. "Add all" (FR-13) is one .ics file made in the
+browser: a shiur saved "every week" is one event that repeats weekly, written
+in New York time (`TZID=America/New_York`, not UTC, or an 8pm Monday shiur
+repeats on Tuesdays and moves an hour when the clocks change), with cancelled
+weeks taken out and changed weeks moved. Everything else is one event per date,
+with the same id the shiur page's own calendar button uses, so adding it twice
+updates it. Google has no link that adds many events at once, so "Add all to
+Google Calendar" downloads the same file and opens Google Calendar's Import
+page, where the user chooses it.
 
 **Reporting a date (FR-16).** The shiur's Report button (`features/reports/ReportButton.tsx`,
 shown by `ShiurInfo`) sends a guest to `/sign-in?redirect=` and comes back. A signed-in
@@ -352,14 +388,16 @@ behind it. To add a filter, add one line there.
 **Typo-tolerant search.** The search box uses `similarity()` from the `pg_trgm`
 extension, so "gemora" still finds "Gemara".
 
-**Tables not used yet.** `schema.prisma` already has the tables for follows,
-saves and alerts from the design document. Used so far: Publisher,
-Room, Shiur, Occurrence, Topic, Language and Audience, for login User,
-Session, Account and Verification, UserTopic for account settings, and Report for reports.
+**Tables not used yet.** `schema.prisma` already has the tables for alerts from
+the design document. Used so far: Publisher, Room, Shiur, Occurrence, Topic,
+Language and Audience, SavedShiur and Follow, for login User, Session, Account
+and Verification, UserTopic for account settings, and Report for reports.
 
 ## Privacy rules the code follows
 
 - The user's location is only sent as part of a search and is never saved (NFR-5).
+- Saves and follows are private: every query takes the signed-in user's id
+  from the login cookie and only touches their own rows (NFR-5).
 - An unapproved shul returns the same "not found" as a missing one, so nobody
   can see it exists before a moderator approves it (NFR-4). The shul and maggid
   shiur pages do the same, and also hide shiurim at unapproved shuls and the

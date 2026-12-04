@@ -8,6 +8,7 @@ import type { ShiurDetails } from '@shiurfinder/shared';
 import { MaggidLink, ShulLink } from '../../components/PublisherLink';
 import { ReportButton } from '../reports/ReportButton';
 import { ReportNotice } from '../reports/ReportNotice';
+import { SaveButton } from '../schedule/SaveButton';
 import {
   calendarFile,
   directionsUrl,
@@ -168,24 +169,14 @@ const PRIMARY =
   'rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
 const SECONDARY =
   'rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900';
-const DISABLED =
-  'rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-400 dark:border-slate-800 dark:text-slate-600';
-
-/** Save, the two calendar buttons, Directions, Share, Report (FR-9, FR-16). */
+/** Save, the two calendar buttons, Directions, Share, Report (FR-9, FR-11, FR-16). */
 function Buttons({ details, now }: { details: ShiurDetails; now: number }) {
   const directions = directionsUrl(details);
 
   return (
     <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-      {/* Saving needs an account (FR-1), so it stays off until saves are built (FR-11). */}
-      <button
-        type="button"
-        disabled
-        title="Sign in to save. Coming with accounts."
-        className={DISABLED}
-      >
-        Save
-      </button>
+      {/* Sends a guest to sign in (FR-1, FR-11). */}
+      <SaveButton occurrenceId={details.occurrenceId} kind={details.kind} />
       <a href={googleCalendarUrl(details)} target="_blank" rel="noreferrer" className={SECONDARY}>
         Add to Google Calendar
       </a>

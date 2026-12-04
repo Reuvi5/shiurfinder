@@ -18,6 +18,7 @@ import { MapScreen } from './features/map/MapScreen';
 import { parseMapSearch } from './features/map/map.search';
 import { PortalPage } from './features/publisher-portal/PortalPage';
 import { PublisherPage } from './features/publisher-page/PublisherPage';
+import { SchedulePage } from './features/schedule/SchedulePage';
 import { ShiurPage } from './features/shiur-page/ShiurPage';
 
 /**
@@ -108,6 +109,13 @@ const resetPasswordRoute = createRoute({
   validateSearch: parseResetSearch,
 });
 
+/** /schedule : My Schedule, the signed-in user's saves and follows (FR-11, FR-12) */
+const scheduleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/schedule',
+  component: SchedulePage,
+});
+
 /** /status : is the AWS database up, and start it if it's stopped */
 const statusRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -126,6 +134,7 @@ const routeTree = rootRoute.addChildren([
   accountRoute,
   forgotPasswordRoute,
   resetPasswordRoute,
+  scheduleRoute,
   statusRoute,
 ]);
 

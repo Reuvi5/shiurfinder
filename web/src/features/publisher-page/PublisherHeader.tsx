@@ -2,12 +2,16 @@
 // the buttons (Follow, and Directions for a shul).
 
 import type { ReactNode } from 'react';
+import { FollowButton } from '../schedule/FollowButton';
 
 export function PublisherHeader({
+  id,
   name,
   subtitle,
   children,
 }: {
+  /** the shul's or maggid shiur's id, for Follow */
+  id: string;
   name: string;
   /** e.g. the shul's address */
   subtitle?: string | null;
@@ -20,17 +24,10 @@ export function PublisherHeader({
       <div className="min-w-0 flex-1">
         <h1 className="text-2xl font-semibold leading-tight">{name}</h1>
         {subtitle && <p className="mt-1 text-slate-600 dark:text-slate-400">{subtitle}</p>}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {children}
-          {/* Following needs an account (FR-12), so this stays disabled until accounts are built. */}
-          <button
-            type="button"
-            disabled
-            title="Sign in to follow — coming with the accounts module"
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-400 dark:border-slate-700"
-          >
-            Follow
-          </button>
+          {/* Sends a guest to sign in (FR-1, FR-12). */}
+          <FollowButton publisherId={id} />
         </div>
       </div>
     </header>

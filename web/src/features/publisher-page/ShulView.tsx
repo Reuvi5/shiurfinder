@@ -8,7 +8,7 @@ import { PublisherHeader } from './PublisherHeader';
 export function ShulView({ shul }: { shul: ShulPageResult }) {
   return (
     <>
-      <PublisherHeader name={shul.name} subtitle={shul.address}>
+      <PublisherHeader id={shul.id} name={shul.name} subtitle={shul.address}>
         {shul.address && (
           <a
             href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(shul.address)}`}
