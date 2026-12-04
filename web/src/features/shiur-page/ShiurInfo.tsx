@@ -5,13 +5,15 @@
 
 import { useEffect, useState } from 'react';
 import type { ShiurDetails } from '@shiurfinder/shared';
+import { MaggidLink, ShulLink } from '../../components/PublisherLink';
+import { ReportButton } from '../reports/ReportButton';
+import { ReportNotice } from '../reports/ReportNotice';
 import { SaveButton } from '../schedule/SaveButton';
 import {
   calendarFile,
   directionsUrl,
   formatDate,
   formatDays,
-  formatPlace,
   formatTime,
   googleCalendarUrl,
   shiurPageUrl,
@@ -23,7 +25,6 @@ import {
 const TICK_MS = 30_000;
 
 export function ShiurInfo({ details }: { details: ShiurDetails }) {
-  const place = formatPlace(details);
   const days = formatDays(details.daysOfWeek);
   const now = useNow();
   const when = timing(details, now);
@@ -41,11 +42,15 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
         </div>
         <h2 className="text-xl font-semibold leading-snug">{details.title}</h2>
         {details.maggidShiur && (
-          <p className="text-slate-700 dark:text-slate-300">{details.maggidShiur.name}</p>
+          <MaggidLink id={details.maggidShiur.id} className="block w-fit">
+            {details.maggidShiur.name}
+          </MaggidLink>
         )}
       </header>
 
       <StatusNotice details={details} when={when} />
+      {/* What people reported, as "unverified report" (FR-16). */}
+      <ReportNotice occurrenceId={details.occurrenceId} status={details.status} />
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
         <Fact label="When">
@@ -53,7 +58,12 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
           {days && <span className="block text-xs text-slate-500">{days}</span>}
         </Fact>
         <Fact label="Time">{formatTime(details)}</Fact>
-        {place && <Fact label="Where">{place}</Fact>}
+        {details.shul && (
+          <Fact label="Where">
+            <ShulLink id={details.shul.id}>{details.shul.name}</ShulLink>
+            {details.shul.address && ` · ${details.shul.address}`}
+          </Fact>
+        )}
         {details.room && <Fact label="Room">{details.room}</Fact>}
         {details.distanceMiles !== null && (
           <Fact label="Distance">{details.distanceMiles.toFixed(1)} mi</Fact>
@@ -70,7 +80,7 @@ export function ShiurInfo({ details }: { details: ShiurDetails }) {
         </p>
       )}
 
-      <Buttons details={details} />
+      <Buttons details={details} now={now} />
     </article>
   );
 }
@@ -136,9 +146,7 @@ function StatusNotice({ details, when }: { details: ShiurDetails; when: Timing }
   if (details.status === 'CHANGED') {
     return <Notice tone="amber">This date was changed.{reason}</Notice>;
   }
-  if (details.status === 'REPORTED') {
-    return <Notice tone="amber">Reported as not happening, not confirmed yet.</Notice>;
-  }
+  // REPORTED: ReportNotice shows it, with what was reported (FR-16).
   if (when.kind === 'over') {
     return <Notice tone="slate">This date has passed.</Notice>;
   }
@@ -161,11 +169,8 @@ const PRIMARY =
   'rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300';
 const SECONDARY =
   'rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900';
-const DISABLED =
-  'rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-400 dark:border-slate-800 dark:text-slate-600';
-
-/** Save, the two calendar buttons, Directions, Share, Report (FR-9). */
-function Buttons({ details }: { details: ShiurDetails }) {
+/** Save, the two calendar buttons, Directions, Share, Report (FR-9, FR-11, FR-16). */
+function Buttons({ details, now }: { details: ShiurDetails; now: number }) {
   const directions = directionsUrl(details);
 
   return (
@@ -184,15 +189,7 @@ function Buttons({ details }: { details: ShiurDetails }) {
         </a>
       )}
       <ShareButton details={details} />
-      {/* Reporting (FR-16) comes in its own PR. */}
-      <button
-        type="button"
-        disabled
-        title="Sign in to report. Coming with accounts."
-        className={DISABLED}
-      >
-        Report
-      </button>
+      <ReportButton details={details} now={now} />
     </div>
   );
 }

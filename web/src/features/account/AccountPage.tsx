@@ -1,5 +1,6 @@
 // /account: the signed-in user's settings (FR-4). Name, topics of interest,
 // which alerts they want, dark mode, signing out, and deleting the account.
+// Also a button to the database status page (features/db-status/).
 //
 // Each change saves on its own (PATCH /account), so there's no Save button to
 // forget, except for the name, which saves when they press Save.
@@ -19,6 +20,7 @@ import {
   signOut,
   useAccountSettings,
 } from './account.api';
+import { DbStatusButton } from '../db-status/DbStatusButton';
 import { ErrorBox, FIELD, LINK } from './AuthShell';
 import { FollowingSection } from '../schedule/FollowingSection';
 import { useDarkMode } from './useDarkMode';
@@ -95,6 +97,9 @@ function Settings({ settings, onDeleted }: { settings: AccountSettings; onDelete
       <FollowingSection />
       <AlertsSection alerts={settings.alerts} onChange={(alerts) => save.mutate({ alerts })} />
       <AppearanceSection />
+      <Section title="Database" hint="Check whether the database is up, or start it.">
+        <DbStatusButton />
+      </Section>
       <LeaveSection onDeleted={onDeleted} />
     </>
   );

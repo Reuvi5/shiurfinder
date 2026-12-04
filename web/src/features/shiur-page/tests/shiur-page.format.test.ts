@@ -9,7 +9,6 @@ import {
   formatDate,
   formatDays,
   formatLength,
-  formatPlace,
   formatTime,
   googleCalendarUrl,
   shiurPageUrl,
@@ -97,16 +96,6 @@ describe('FR-9 formatLength', () => {
     expect(formatLength(60)).toBe('1 hr');
     expect(formatLength(61)).toBe('1 hr 1 min');
     expect(formatLength(150)).toBe('2 hr 30 min');
-  });
-});
-
-describe('FR-9 formatPlace', () => {
-  it('gives the shul and its address, or whichever is known', () => {
-    expect(formatPlace(shiur())).toBe('Beth Aaron · 950 Queen Anne Rd, Teaneck, NJ');
-    expect(formatPlace(shiur({ shul: { id: 's', name: 'Beth Aaron', address: null } }))).toBe(
-      'Beth Aaron',
-    );
-    expect(formatPlace(shiur({ shul: null }))).toBeNull();
   });
 });
 

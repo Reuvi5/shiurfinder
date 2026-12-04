@@ -16,13 +16,14 @@ shuls and maggidei shiur get one place to post and update their schedules.
 server/                The API (NestJS). Runs on http://localhost:3000
   prisma/                the tables (schema.prisma), migrations/, demo data (seed.ts)
   scripts/               guard-local-db.js: stops commands that could wipe the shared database
-  src/features/          one folder per feature, e.g. map/
-  src/core/              code every feature uses: login, settings, database, errors, time, test helpers
+  src/features/          each feature's own routes and logic, e.g. map/ finds shiurim near you
+  src/core/              shared logic every feature uses, e.g. login and the database connection
 web/                   The website (React + Vite). Runs on http://localhost:5173
-  src/features/          one folder per feature, e.g. map/
-  src/core/              code every feature uses: server calls, login, settings
-  src/components/        pieces several features use
-shared/                the types the server and website send each other, one file per feature
+  src/features/          each feature's own pages, UI and logic, e.g. map/ is the home screen
+  src/components/        shared UI used by several features, e.g. ShiurRow (one shiur in a list)
+  src/core/              shared logic every feature uses, e.g. server calls and who's signed in
+shared/                the data types the server and website both use, so they always agree
+                       on what's sent; one file per feature
 docs/                  SRS, design doc, architecture, API, progress
 ```
 
@@ -86,6 +87,11 @@ Open `.env` and fill in:
    the teammate who set up SES. Optional: without all four, the links are
    printed in the server console instead. While SES is in its "sandbox", it
    only sends to email addresses verified in SES.
+6. **`DB_ADMIN_KEY`**: the key for the Start button on `/status`, which starts
+   the AWS database when it's stopped. Ask Reuvi. Optional: without it,
+   `/status` still says whether the database is up. Starting it also needs
+   the AWS keys from step 5 to have `rds:DescribeDBInstances` and
+   `rds:StartDBInstance` on `shiurfinder-db`.
 
 Then:
 
@@ -104,9 +110,11 @@ curl "http://localhost:3000/map/search?lat=40.8976&lng=-74.0204&radiusMiles=5"
 
 `/health` should say `"db":"up"` and show a PostGIS version.
 
-Server won't start? Run `npm run db:status`: it says whether the database is
-the cause, without the server. (`/health` can't help then: the server needs
-the database to start.)
+Database down? Open http://localhost:5173/status: it says whether the AWS
+database is up, stopped or starting, and has a Start button when it's stopped
+(needs `DB_ADMIN_KEY`). Every other page shows a red bar while it's down, and
+the account page has a Database status button any time. The server now starts
+even when the database is down, so these keep working.
 
 ### Google Maps keys
 
@@ -186,8 +194,10 @@ can delete everyone's data on the shared database.
 
 ## Things that will bite you
 
-- **The app hangs with no error.** Your IP address probably changed (home connections
-  do this). Run `curl -4 ifconfig.me` again and send Reuvi the new number.
+- **The app hangs with no error.** Open `/status` first: the AWS database may be
+  stopped. If it says "AWS says the database is up, but the server can't reach it",
+  your IP address probably changed (home connections do this). Run
+  `curl -4 ifconfig.me` again and send Reuvi the new number.
 - **`EADDRINUSE`.** Something is still running on port 3000 or 5173, often an old
   `npm run dev` in another terminal tab. Stop it with Ctrl+C.
 - **`prisma generate` fails with a 403.** Prisma downloads an engine on first install;

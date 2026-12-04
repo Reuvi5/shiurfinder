@@ -10,10 +10,10 @@ that changes it.
 ## Summary
 
 - **Must (18):** 1 done, 12 partly, 5 not started.
-- **Should (5):** 1 partly, 4 not started.
+- **Should (5):** 2 partly, 3 not started.
 - **Sign-in pages are built (FR-2).** Signing in needs a verified email; until
-  Amazon SES is set up, the link is in the server console. Save and Follow
-  send guests to `/sign-in?redirect=...`; Report waits for FR-16.
+  Amazon SES is set up, the link is in the server console. Save, Follow
+  and Report send guests to `/sign-in?redirect=...`.
 
 Update these counts when a row's status changes.
 
@@ -21,7 +21,7 @@ Update these counts when a row's status changes.
 
 | FR    | What                                   | Priority | Status      | Where to see it                              | Notes                                                                                                                                     |
 | ----- | -------------------------------------- | -------- | ----------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-1 | Browse without an account              | Must     | Partly | Every page | Report is greyed out (FR-16). Save and Follow send a guest to `/sign-in?redirect=` and back |
+| FR-1  | Browse without an account              | Must     | Partly      | Every page                                   | Save, Follow and Report send a guest to `/sign-in?redirect=` and back |
 | FR-2  | Sign up and sign in                    | Must     | Partly      | `/sign-up`, `/sign-in`, Sign in on the map   | Emails go through Amazon SES, but SES isn't set up in AWS yet, so they're printed in the server console. Google sign-in only lets in test users until it's published                                  |
 | FR-3  | Choose where distance is measured from | Must     | Partly      | `/`: location button and address search      | Walk and drive times ("5 min walk", Google Routes), saving a home address                                                                 |
 | FR-4  | Account settings                       | Must     | Partly      | `/account` (click your name on the map)      | Alert choices are saved, but alerts aren't sent yet (FR-15); deleting will also need to remove the user's SNS topic once FR-15 makes them |
@@ -29,14 +29,14 @@ Update these counts when a row's status changes.
 | FR-6  | Featured tab                           | Must     | Partly      | `/`, Featured tab                            | "Newly posted" row of flyers, grouping by day, flyers                                                                                     |
 | FR-7  | Weekly tab                             | Must     | Partly      | `/`, Weekly tab                              | The Today / All week choice                                                                                                               |
 | FR-8  | Search and filters                     | Must     | Partly      | `/`: search box and Filters                  | Maggid shiur and shul filters (the search box finds them)                                                                                 |
-| FR-9 | Shiur page                             | Must     | Partly | Click any shiur, or `/shiur/:id` | Report (FR-16), flyer |
-| FR-10 | Shul and maggid shiur pages            | Must     | Partly | `/shul/:id`, `/maggid/:id` | Logo, photo, linked shiurim (FR-19) |
-| FR-11 | Save to My Schedule                    | Must     | Done | Save on any shiur; `/schedule` (My Schedule on the map, once signed in) |  |
-| FR-12 | Follow                                 | Must     | Partly | Follow on a shul's card on the map, and on shul and maggid shiur pages; the list with Unfollow on `/account` | Alerting followers when they post a new shiur (FR-15) |
-| FR-13 | Add to Google Calendar                 | Should   | Partly | Shiur page: Google and Apple/Outlook buttons; My Schedule: "Add all to calendar" | "Add all" is one .ics file (the team chose this over opening Google once per shiur); the shiur page's own buttons don't repeat a weekly shiur yet |
+| FR-9  | Shiur page                             | Must     | Partly      | Click any shiur, or `/shiur/:id`             | Flyer |
+| FR-10 | Shul and maggid shiur pages            | Must     | Partly      | Click a shul or maggid shiur name on a shiur, or `/shul/:id`, `/maggid/:id` | Logo, photo, linked shiurim (FR-19) |
+| FR-11 | Save to My Schedule                    | Must     | Done        | Save on any shiur; `/schedule` (My Schedule on the map, once signed in) |  |
+| FR-12 | Follow                                 | Must     | Partly      | Follow on a shul's card on the map, and on shul and maggid shiur pages; the list with Unfollow on `/account` | Alerting followers when they post a new shiur (FR-15) |
+| FR-13 | Add to Google Calendar                 | Should   | Partly      | Shiur page: Google and Apple/Outlook buttons; My Schedule: "Add all to calendar" | "Add all" is one .ics file (the team chose this over opening Google once per shiur); the shiur page's own buttons don't repeat a weekly shiur yet |
 | FR-14 | Recommendations                        | Should   | Not started |                                              |                                                                                                                                           |
 | FR-15 | Reminders and alerts                   | Must     | Not started |                                              | Design doc: emails through AWS SNS, browser notifications through web-push, a job every minute for reminders                              |
-| FR-16 | Report that a shiur isn't happening    | Should   | Not started |                                              |                                                                                                                                           |
+| FR-16 | Report that a shiur isn't happening    | Should   | Partly      | Shiur page: Report button | Any signed-in user can report, not only those who saved or follow it (saves and follows exist now; the check isn't added yet). Reports show as "unverified"; the publisher confirming or dismissing them, and being alerted, need FR-18, FR-22 and FR-15 |
 | FR-17 | Register as a publisher                | Must     | Not started |                                              |                                                                                                                                           |
 | FR-18 | Team and roles                         | Must     | Not started |                                              |                                                                                                                                           |
 | FR-19 | Linked shiurim                         | Should   | Not started |                                              |                                                                                                                                           |
@@ -58,6 +58,7 @@ Things the design doc plans that aren't one FR.
 | Image uploads to Amazon S3 (flyers, logos, photos)           | Not started | Needed by FR-6, FR-9, FR-10, FR-20                                       |
 | Hosting on Render, with an uptime monitor and our own domain | Not started | Publishing Google sign-in (FR-2) waits for this: Google needs a home page, privacy and terms pages on our domain |
 | Sentry error reports                                         | Not started |                                                                          |
+| Database status page (`/status`), not in the design doc      | Done        | Start hasn't been tried on a stopped database yet |
 
 ## Non-functional requirements
 

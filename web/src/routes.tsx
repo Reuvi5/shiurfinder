@@ -12,6 +12,8 @@ import { ResetPasswordPage } from './features/account/ResetPasswordPage';
 import { SignInPage } from './features/account/SignInPage';
 import { SignUpPage } from './features/account/SignUpPage';
 import { DarkModeSync } from './features/account/useDarkMode';
+import { DbDownBanner } from './features/db-status/DbDownBanner';
+import { DbStatusPage } from './features/db-status/DbStatusPage';
 import { MapScreen } from './features/map/MapScreen';
 import { parseMapSearch } from './features/map/map.search';
 import { PortalPage } from './features/publisher-portal/PortalPage';
@@ -19,11 +21,15 @@ import { PublisherPage } from './features/publisher-page/PublisherPage';
 import { SchedulePage } from './features/schedule/SchedulePage';
 import { ShiurPage } from './features/shiur-page/ShiurPage';
 
-/** Every page. DarkModeSync puts the user's light or dark mode on it (FR-4). */
+/**
+ * Every page. DarkModeSync puts the user's light or dark mode on it (FR-4).
+ * DbDownBanner shows a bar while the database is down.
+ */
 const rootRoute = createRootRoute({
   component: () => (
     <>
       <DarkModeSync />
+      <DbDownBanner />
       <Outlet />
     </>
   ),
@@ -110,6 +116,13 @@ const scheduleRoute = createRoute({
   component: SchedulePage,
 });
 
+/** /status : is the AWS database up, and start it if it's stopped */
+const statusRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/status',
+  component: DbStatusPage,
+});
+
 const routeTree = rootRoute.addChildren([
   mapRoute,
   portalRoute,
@@ -122,6 +135,7 @@ const routeTree = rootRoute.addChildren([
   forgotPasswordRoute,
   resetPasswordRoute,
   scheduleRoute,
+  statusRoute,
 ]);
 
 export const router = createRouter({ routeTree });

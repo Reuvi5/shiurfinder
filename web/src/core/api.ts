@@ -26,6 +26,10 @@ const MESSAGES: Record<string, string> = {
   PUBLISHER_NOT_FOUND: 'That page could not be found.',
   DATE_PASSED: 'That date and time have already passed. Pick a later one.',
   NOT_WEEKLY: 'This shiur happens once, so it can only be saved for its date.',
+  // Reports (FR-16, features/reports/).
+  ALREADY_REPORTED: 'You already reported this date.',
+  ALREADY_CANCELLED: 'This date is already cancelled.',
+  REPORT_TOO_LATE: 'This date is over, so it can no longer be reported.',
   NOT_SIGNED_IN: 'Sign in to do that.',
   NO_PERMISSION: "You don't have permission to do that.",
   TOO_MANY_REQUESTS: 'Too many requests. Wait a moment and try again.',
@@ -44,6 +48,11 @@ const MESSAGES: Record<string, string> = {
     'That email has an account that isn’t verified yet. Sign in with your password to get a new link, then try Google again.',
   GOOGLE_CANCELLED: 'Google sign-in was cancelled.',
   GOOGLE_FAILED: "Google sign-in didn't work. Try again, or use your email and password.",
+  // Database status page (features/db-status/).
+  WRONG_ADMIN_KEY: "That admin key isn't right.",
+  NO_ADMIN_KEY: "Start is turned off: DB_ADMIN_KEY isn't set on the server.",
+  DB_NOT_STOPPED: "The database isn't stopped anymore. Wait for this page to update.",
+  AWS_UNAVAILABLE: "AWS didn't answer or refused. Try again in a minute.",
   INTERNAL_ERROR: 'Something went wrong. Try again.',
   NETWORK: 'Something went wrong. Try again.',
 };

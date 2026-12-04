@@ -16,7 +16,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
     main.ts                  starts the server
     app.setup.ts             settings both the real server and the test server get
     app.module.ts            the list of features the server is made of
-    features/                one folder per feature (anything with routes)
+    features/                each feature's own routes and logic
       map/                     the map (FR-5): the pattern every feature copies
         map.controller.ts        routes: /map/search, /map/filters, /map/shul/:id/today
         map.validation.ts        what a request is allowed to contain
@@ -29,8 +29,10 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
       account/                 account settings (FR-4): GET, PATCH and DELETE /account
       schedule/                saves, follows, My Schedule (FR-11, FR-12): /schedule, /saves/..., /follows/...
+      reports/                 reporting a date isn't happening (FR-16): GET and POST /reports/:occurrenceId
       health/                  /health: is the server up, can it reach the database
-    core/                    code every feature uses
+      db-status/               /db-status: is the AWS database up, and starting it (db-status.aws.ts talks to AWS)
+    core/                    shared logic every feature uses
       auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser(); auth.email.ts: its emails
       config/                  which website addresses may call the server
       database/                the one Prisma connection; test-db.setup.ts readies the test database
@@ -44,14 +46,15 @@ web/                       The website (React + Vite). Runs on http://localhost:
     main.tsx                 starts the website
     App.tsx                  loads Google Maps and the router
     routes.tsx               which page each web address shows
-    core/                    code every feature uses
+    core/                    shared logic every feature uses
       api.ts                   get(), post(), put(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
       config.ts                settings from .env (server URL, Maps key, Map ID)
-    components/              pieces several features use
+    components/              shared UI used by several features
       ShiurRow.tsx             one shiur in a list
       MapPopup.tsx             a popup below or above a map pin
-    features/
+      PublisherLink.tsx        a shul's or maggid shiur's name as a link to their page
+    features/                each feature's own pages, UI and logic
       account/               sign in, sign up (FR-2) and account settings (FR-4)
         SignInPage.tsx         /sign-in?redirect=… : signs in, then goes back to that page
         SignUpPage.tsx         /sign-up : makes the account, then "check your email"
@@ -88,9 +91,11 @@ web/                       The website (React + Vite). Runs on http://localhost:
         SignInLink.tsx         what Save and Follow show a guest: sign in, then come back
         schedule.format.ts     why each row is there, the days, and the one calendar file
         schedule.api.ts        its calls and hooks
+      reports/               the Report button and the "unverified report" notice (FR-16)
+      db-status/             /status (is the database up, Start button), the red "database is down" bar, and the account page's Database button
 
-shared/                    the types the server and website send each other
-  common.ts                  types several features use, and the error shape
+shared/                    the data types the server and website both use, so they always agree on what's sent
+  common.ts                  data types several features use, and the error shape
   index.ts                   lists every file here
   <feature>.ts               one file per feature, e.g. map.ts
 
@@ -114,7 +119,7 @@ compile instead of breaking at runtime.
 
 ## Server: one folder per feature, three layers per folder
 
-Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/` and `schedule/` today) has the same files:
+Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/`, `reports/` and `schedule/` today) has the same files:
 
 | File                 | Its job                                                         | Should never     |
 | -------------------- | --------------------------------------------------------------- | ---------------- |
@@ -144,7 +149,7 @@ To add a feature, copy that layout, then add the new module to `imports` in
 and helpers, including `map.api.ts`, its calls to the server. Only things used by
 several features live outside it:
 
-- `core/api.ts`: `get()`, `post()`, `patch()` and `del()` for sending a request, and the error messages users see.
+- `core/api.ts`: `get()`, `post()`, `put()`, `patch()` and `del()` for sending a request, and the error messages users see.
 - `core/config.ts`: values from `.env`, including the Map ID. Pins and popups are
   Advanced Markers, which only draw on a map with a real Map ID, so every `<Map>`
   passes `mapId={MAP_ID}`.
@@ -236,6 +241,19 @@ repeats on Tuesdays and moves an hour when the clocks change), with cancelled
 weeks taken out and changed weeks moved. Everything else is one event per date,
 with the same id the shiur page's own calendar button uses, so adding it twice
 updates it.
+**Reporting a date (FR-16).** The shiur's Report button (`features/reports/ReportButton.tsx`,
+shown by `ShiurInfo`) sends a guest to `/sign-in?redirect=` and comes back. A signed-in
+user picks one of the SRS's three reasons: maggid shiur unavailable, shul closed, or
+Other with a write-in. `POST /reports/:occurrenceId` saves it in `Report.reason` as text
+("Shul closed", "Other: moved upstairs"), so no schema change was needed, and marks the
+date `REPORTED`. A date the publisher marked `CHANGED` keeps that status, so their change
+note isn't lost; its report still shows. The map's lists already show a "Reported" badge
+for that status. `ReportNotice` lists the open reports as "Unverified report" to everyone
+(`GET /reports/:occurrenceId`), without saying who sent them. One open report per person
+per date; none for a cancelled date or one that's over. For now any signed-in user can
+report; the SRS limits it to people who saved or follow the shiur (FR-11, FR-12). The
+publisher confirming (cancels the date) or dismissing a report, and being alerted, come
+with teams, the listings table and alerts (FR-18, FR-22, FR-15).
 
 ## Login (FR-2)
 
@@ -367,10 +385,10 @@ behind it. To add a filter, add one line there.
 **Typo-tolerant search.** The search box uses `similarity()` from the `pg_trgm`
 extension, so "gemora" still finds "Gemara".
 
-**Tables not used yet.** `schema.prisma` already has the tables for reports
-and alerts from the design document. Used so far: Publisher, Room, Shiur,
-Occurrence, Topic, Language and Audience, SavedShiur and Follow, for login
-User, Session, Account and Verification, and UserTopic for account settings.
+**Tables not used yet.** `schema.prisma` already has the tables for alerts from
+the design document. Used so far: Publisher, Room, Shiur, Occurrence, Topic,
+Language and Audience, SavedShiur and Follow, for login User, Session, Account
+and Verification, UserTopic for account settings, and Report for reports.
 
 ## Privacy rules the code follows
 
