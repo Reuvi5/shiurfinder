@@ -1,12 +1,12 @@
 // /schedule: My Schedule (FR-11). The next 14 days of shiurim the user saved,
 // and of the shuls and maggidei shiur they follow (FR-12), by New York day.
-// Each row says why it's there, cancelled dates stand out, and "Add all to
-// calendar" downloads them in one file (FR-13).
+// Each row says why it's there, cancelled dates stand out, and "Add all"
+// puts them in Google Calendar or Apple / Outlook in one file (FR-13).
 //
 // A guest is sent to sign in, and comes back here after. Refreshes every
 // minute (schedule.api.ts), so a cancellation shows without a reload.
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import type { ScheduleItem } from '@shiurfinder/shared';
 import { ShiurRow } from '../../components/ShiurRow';
@@ -35,6 +35,8 @@ export function SchedulePage() {
 
   const items = schedule.data?.items ?? [];
   const toCalendar = calendarItems(items);
+  /** True once "Add all to Google Calendar" was pressed: shows what to do in Google's tab. */
+  const [sentToGoogle, setSentToGoogle] = useState(false);
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-6">
@@ -51,16 +53,35 @@ export function SchedulePage() {
             </p>
           </div>
           {toCalendar.length > 0 && (
-            <button
-              type="button"
-              onClick={() => downloadSchedule(items)}
-              title="One calendar file for Apple Calendar, Outlook or Google. Shiurim saved every week repeat weekly; cancelled dates are left out."
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
-            >
-              Add all to calendar
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sendToGoogle(items);
+                  setSentToGoogle(true);
+                }}
+                title="Downloads one calendar file and opens Google Calendar's Import page. Shiurim saved every week repeat weekly; cancelled dates are left out."
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-300"
+              >
+                Add all to Google Calendar
+              </button>
+              <button
+                type="button"
+                onClick={() => downloadSchedule(items)}
+                title="One calendar file for Apple Calendar or Outlook. Shiurim saved every week repeat weekly; cancelled dates are left out."
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
+              >
+                Add all to Apple / Outlook
+              </button>
+            </div>
           )}
         </div>
+        {sentToGoogle && (
+          <p className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+            Google Calendar opened in a new tab. Under <strong>Import</strong>, choose{' '}
+            <strong>My Schedule.ics</strong> from your Downloads, pick a calendar, and press Import.
+          </p>
+        )}
       </div>
 
       {(isChecking || schedule.isLoading) && <p className="text-slate-500">Loading…</p>}
@@ -154,4 +175,17 @@ function downloadSchedule(items: ScheduleItem[]) {
   link.download = 'My Schedule.ics';
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Google Calendar's "Import & export" settings page, where a .ics file is added. */
+const GOOGLE_IMPORT_URL = 'https://calendar.google.com/calendar/r/settings/export';
+
+/**
+ * Google has no link that adds many events at once, so this downloads the
+ * same file and opens Google's Import page for the user to choose it. Opened
+ * right in the click, or the browser blocks the new tab as a popup.
+ */
+function sendToGoogle(items: ScheduleItem[]) {
+  downloadSchedule(items);
+  window.open(GOOGLE_IMPORT_URL, '_blank', 'noopener');
 }

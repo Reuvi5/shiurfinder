@@ -83,7 +83,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
       schedule/              saves, follows and My Schedule (FR-11, FR-12, FR-13)
-        SchedulePage.tsx       /schedule : the next 14 days, by day, with "Add all to calendar"
+        SchedulePage.tsx       /schedule : the next 14 days, by day, with "Add all" to Google or Apple / Outlook
         SaveButton.tsx         Save on a shiur ("This date" / "Every week"); used by ShiurInfo
         FollowButton.tsx       Follow on a shul or maggid shiur; used by ShulCard and PublisherHeader
         MyScheduleLink.tsx     the "My Schedule" link in the map's header, once signed in
@@ -234,13 +234,16 @@ On the website it's `web/src/features/schedule/`. Save and Follow send a guest
 to `/sign-in?redirect=` and back (FR-1). Their status queries are keyed by the
 user's id, so after switching accounts nothing from the last person shows
 (NFR-5). Saving "every week" changes every date of the shiur, so it asks every
-date's status again. "Add all to calendar" (FR-13) is one .ics file made in the
+date's status again. "Add all" (FR-13) is one .ics file made in the
 browser: a shiur saved "every week" is one event that repeats weekly, written
 in New York time (`TZID=America/New_York`, not UTC, or an 8pm Monday shiur
 repeats on Tuesdays and moves an hour when the clocks change), with cancelled
 weeks taken out and changed weeks moved. Everything else is one event per date,
 with the same id the shiur page's own calendar button uses, so adding it twice
-updates it.
+updates it. Google has no link that adds many events at once, so "Add all to
+Google Calendar" downloads the same file and opens Google Calendar's Import
+page, where the user chooses it.
+
 **Reporting a date (FR-16).** The shiur's Report button (`features/reports/ReportButton.tsx`,
 shown by `ShiurInfo`) sends a guest to `/sign-in?redirect=` and comes back. A signed-in
 user picks one of the SRS's three reasons: maggid shiur unavailable, shul closed, or
