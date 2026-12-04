@@ -112,8 +112,9 @@ curl "http://localhost:3000/map/search?lat=40.8976&lng=-74.0204&radiusMiles=5"
 
 Database down? Open http://localhost:5173/status: it says whether the AWS
 database is up, stopped or starting, and has a Start button when it's stopped
-(needs `DB_ADMIN_KEY`). Every other page shows a red bar while it's down. The
-server now starts even when the database is down, so these keep working.
+(needs `DB_ADMIN_KEY`). Every other page shows a red bar while it's down, and
+the account page has a Database status button any time. The server now starts
+even when the database is down, so these keep working.
 
 ### Google Maps keys
 
