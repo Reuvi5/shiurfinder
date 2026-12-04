@@ -18,10 +18,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({ log: ['warn', 'error'] });
   }
 
-  // Runs once when the server starts.
+  // Runs once when the server starts. If the database is down (e.g. the AWS
+  // one is stopped), the server still starts, so /status can show that and
+  // start it. Prisma connects again on the next query.
   async onModuleInit(): Promise<void> {
-    await this.$connect();
-    this.logger.log('Connected to the database');
+    try {
+      await this.$connect();
+      this.logger.log('Connected to the database');
+    } catch (error) {
+      this.logger.error(`Can't reach the database. Open /status to check it. ${String(error)}`);
+    }
   }
 
   // Runs once when the server shuts down.
