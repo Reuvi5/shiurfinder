@@ -82,7 +82,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
       reports/               the Report button and the "unverified report" notice (FR-16)
-      db-status/             /status (is the database up, Start button) and the red "database is down" bar
+      db-status/             /status (is the database up, Start button), the red "database is down" bar, and the account page's Database button
 
 shared/                    the data types the server and website both use, so they always agree on what's sent
   common.ts                  data types several features use, and the error shape
