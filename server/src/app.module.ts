@@ -15,6 +15,7 @@ import { PublishersModule } from './features/publishers/publishers.module';
 import { PortalModule } from './features/portal/portal.module';
 import { AccountModule } from './features/account/account.module';
 import { ReportsModule } from './features/reports/reports.module';
+import { DbStatusModule } from './features/db-status/db-status.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { ReportsModule } from './features/reports/reports.module';
     PortalModule,
     AccountModule,
     ReportsModule,
+    DbStatusModule,
   ],
   controllers: [HealthController],
 })
