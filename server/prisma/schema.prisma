@@ -6,8 +6,9 @@
 // (needs the local Docker database; see README, "Changing the database").
 //
 // Used so far: Publisher, Room, Shiur, Occurrence, Topic, Language, Audience,
-// and for login User, Session, Account, Verification. The rest are designed
-// for features not built yet (follows, saves, reports, alerts).
+// TeamMember, TeamInvite, Follow, SavedShiur, Report, and for login User,
+// Session, Account, Verification. The rest are designed for features not
+// built yet (alerts).
 //
 // PostGIS: Prisma has no geography type, so Publisher.location is declared
 // Unsupported(). Prisma still creates the column, but can't read or filter
@@ -83,6 +84,7 @@ model Publisher {
 
   rooms          Room[]
   teamMembers    TeamMember[]
+  teamInvites    TeamInvite[]
   shiurimAsShul  Shiur[]      @relation("ShulShiurim")
   shiurimAsRav   Shiur[]      @relation("MaggidShiurim")
   follows        Follow[]
@@ -113,6 +115,26 @@ model TeamMember {
   publisher Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
 
   @@unique([userId, publisherId])
+}
+
+// An emailed invitation to join a publisher's team as a delegate (FR-18).
+// Accepting it adds a TeamMember and deletes the invite.
+model TeamInvite {
+  id          String   @id @default(cuid())
+  publisherId String
+  email       String // lowercase; only the account with this email can accept
+  // sha256 of the link's token. The token itself is only in the email, so
+  // someone who reads this table can't join.
+  tokenHash   String   @unique
+  invitedById String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  publisher Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  invitedBy User?     @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+
+  // Inviting the same email again replaces the old invite (a new link).
+  @@unique([publisherId, email])
 }
 
 model Shiur {
@@ -224,6 +246,7 @@ model User {
   sessions        Session[]
   accounts        Account[]
   teamMemberships TeamMember[]
+  teamInvitesSent TeamInvite[]
   savedShiurim    SavedShiur[]
   follows         Follow[]
   reports         Report[]

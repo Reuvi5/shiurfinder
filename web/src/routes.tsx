@@ -20,6 +20,11 @@ import { PortalPage } from './features/publisher-portal/PortalPage';
 import { PublisherPage } from './features/publisher-page/PublisherPage';
 import { SchedulePage } from './features/schedule/SchedulePage';
 import { ShiurPage } from './features/shiur-page/ShiurPage';
+import { BecomePublisherPage } from './features/publisher-requests/BecomePublisherPage';
+import { ModeratorPage } from './features/moderation/ModeratorPage';
+import { JoinPage } from './features/team/JoinPage';
+import { TeamPage } from './features/team/TeamPage';
+import { parseJoinSearch } from './features/team/team.search';
 
 /**
  * Every page. DarkModeSync puts the user's light or dark mode on it (FR-4).
@@ -43,7 +48,7 @@ const mapRoute = createRoute({
   validateSearch: parseMapSearch,
 });
 
-/** /portal : publisher portal, create a shiur (FR-20) */
+/** /portal : publisher portal, create a shiur (FR-20). Needs sign-in and a shul's team. */
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/portal',
@@ -123,6 +128,35 @@ const statusRoute = createRoute({
   component: DbStatusPage,
 });
 
+/** /become-publisher : ask to add a shul, or yourself as a maggid shiur (FR-17) */
+const becomePublisherRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/become-publisher',
+  component: BecomePublisherPage,
+});
+
+/** /team/123 : a shul's or maggid shiur's team, and inviting people (FR-18) */
+const teamRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/team/$publisherId',
+  component: TeamPage,
+});
+
+/** /join?token=… : the invitation email's link, to join a team (FR-18) */
+const joinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/join',
+  component: JoinPage,
+  validateSearch: parseJoinSearch,
+});
+
+/** /moderator : approve or reject new shuls and maggidei shiur (FR-23) */
+const moderatorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/moderator',
+  component: ModeratorPage,
+});
+
 const routeTree = rootRoute.addChildren([
   mapRoute,
   portalRoute,
@@ -136,6 +170,10 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   scheduleRoute,
   statusRoute,
+  becomePublisherRoute,
+  teamRoute,
+  joinRoute,
+  moderatorRoute,
 ]);
 
 export const router = createRouter({ routeTree });

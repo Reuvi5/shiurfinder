@@ -1,15 +1,15 @@
 // The SQL for the publisher portal (FR-20).
 //
-// This file only reads and writes rows. Deciding what's allowed (which room,
-// a date in the past) happens in portal.service.ts.
+// This file only reads and writes rows. Deciding what's allowed (whose shul,
+// which room, a date in the past) happens in portal.service.ts.
 //
 // Some queries are raw SQL: the shul's map point is a PostGIS column Prisma
-// can't read or write, and the New York -> UTC conversion is done by Postgres
+// can't read, and the New York -> UTC conversion is done by Postgres
 // so it is right across daylight-saving changes. Everything else is Prisma.
 
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type { NewShul, PortalChoice, PortalOptions } from '@shiurfinder/shared';
+import type { PortalChoice, PortalOptions } from '@shiurfinder/shared';
 import { PrismaService } from '../../core/database/prisma.service';
 import type { PickOrNewInput } from './portal.validation';
 
@@ -33,6 +33,9 @@ export interface ShulRow {
   id: string;
   name: string;
   address: string | null;
+  approved: boolean;
+  /** the user is on its team */
+  onTeam: boolean;
 }
 
 /** A room, with the shul it's in. */
@@ -42,7 +45,7 @@ export interface RoomRow extends PortalChoice {
 
 /** Everything a new shiur points at, each picked by id or typed in as a new name. */
 export interface ShiurDraft {
-  shul: { id: string } | NewShul;
+  shul: { id: string };
   maggidShiur?: PickOrNewInput;
   room?: PickOrNewInput;
   topic?: PickOrNewInput;
@@ -63,22 +66,41 @@ export class PortalQueries {
   // ---------------------------------------------------------------- the form's choices
 
   /**
-   * Approved shuls with a map point. A shul without one would never show up on
-   * the map (map.queries.ts skips it), so it isn't offered.
+   * The shuls this user may post at, each with a map point: the ones they're
+   * on the team of (approved or still waiting), and with `allApproved` every
+   * approved one too (for a moderator, or someone posting as a maggid shiur).
+   * A shul without a point would never show up on the map (map.queries.ts
+   * skips it), so it isn't offered.
    */
-  async findShuls(id?: string): Promise<ShulRow[]> {
+  async findShulsFor(userId: string, allApproved: boolean, id?: string): Promise<ShulRow[]> {
+    const onTeam = Prisma.sql`EXISTS (
+      SELECT 1 FROM "TeamMember" t WHERE t."publisherId" = p.id AND t."userId" = ${userId}
+    )`;
     return this.prisma.$queryRaw<ShulRow[]>`
-      SELECT id, "name", "address"
-      FROM "Publisher"
-      WHERE "approved" = true
-        AND "type" = 'SHUL'
-        AND location IS NOT NULL
-        ${id ? Prisma.sql`AND id = ${id}` : Prisma.empty}
-      ORDER BY "name";
+      SELECT p.id, p."name", p."address", p."approved", ${onTeam} AS "onTeam"
+      FROM "Publisher" p
+      WHERE p."type" = 'SHUL'
+        AND p.location IS NOT NULL
+        AND (${onTeam} OR (${allApproved} AND p."approved" = true))
+        ${id ? Prisma.sql`AND p.id = ${id}` : Prisma.empty}
+      ORDER BY p."name";
     `;
   }
 
-  async findOptions(): Promise<Omit<PortalOptions, 'shuls'> & { rooms: RoomRow[] }> {
+  /** The maggidei shiur this user is on the team of (approved or still waiting), A to Z. */
+  async findMyMaggideiShiur(
+    userId: string,
+  ): Promise<{ id: string; name: string; approved: boolean }[]> {
+    return this.prisma.publisher.findMany({
+      where: { type: 'MAGGID_SHIUR', teamMembers: { some: { userId } } },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, approved: true },
+    });
+  }
+
+  async findOptions(): Promise<
+    Omit<PortalOptions, 'shuls' | 'myMaggideiShiur'> & { rooms: RoomRow[] }
+  > {
     const byName = { orderBy: { name: 'asc' as const }, select: { id: true, name: true } };
     const bySort = {
       orderBy: [{ sort: 'asc' as const }, { name: 'asc' as const }],
@@ -165,7 +187,7 @@ export class PortalQueries {
     durationMinutes: number,
   ): Promise<{ shiurId: string; occurrenceIds: string[] }> {
     return this.prisma.$transaction(async (tx) => {
-      const shulId = 'id' in draft.shul ? draft.shul.id : await createShul(tx, draft.shul);
+      const shulId = draft.shul.id;
 
       const created = await tx.shiur.create({
         data: {
@@ -203,25 +225,9 @@ export class PortalQueries {
 // there (ignoring capitals) uses that one, so "gemara" doesn't add a second Gemara.
 
 /**
- * A new shul, approved straight away so it's on the map (no moderation yet,
- * NFR-4 comes with accounts). Two shuls can share a name in different towns,
- * so a typed shul is always added, never matched.
+ * A typed-in maggid shiur waits for a moderator like any new publisher
+ * (NFR-4): until then the shiur shows, but not their name.
  */
-async function createShul(tx: Tx, shul: NewShul): Promise<string> {
-  const { id } = await tx.publisher.create({
-    data: { type: 'SHUL', name: shul.name, address: shul.address, approved: true },
-    select: { id: true },
-  });
-  // Prisma can't write the geography column. Longitude first: ST_MakePoint(lng, lat).
-  await tx.$executeRaw`
-    UPDATE "Publisher"
-    SET location = ST_SetSRID(ST_MakePoint(${shul.lng}, ${shul.lat}), 4326)::geography
-    WHERE id = ${id};
-  `;
-  return id;
-}
-
-/** Approved straight away, like a new shul. */
 async function maggidShiurId(tx: Tx, pick: PickOrNewInput): Promise<string> {
   if ('id' in pick) return pick.id;
   const where = {
@@ -231,7 +237,7 @@ async function maggidShiurId(tx: Tx, pick: PickOrNewInput): Promise<string> {
   const found = await tx.publisher.findFirst({ where, select: { id: true } });
   if (found) return found.id;
   const created = await tx.publisher.create({
-    data: { type: 'MAGGID_SHIUR', name: pick.name, approved: true },
+    data: { type: 'MAGGID_SHIUR', name: pick.name, approved: false },
     select: { id: true },
   });
   return created.id;

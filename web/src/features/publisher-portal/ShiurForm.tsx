@@ -4,22 +4,25 @@
 // Weekly shiurim pick days of the week; featured (one-time) ones pick a date.
 // Times are New York time, like everywhere else on the site.
 //
-// The shul, maggid shiur, room, topic and language are Comboboxes: pick from
-// the list or type a new name. A new shul also needs its address, picked from
-// Google's suggestions (the map's LocationSearch), so it gets a pin.
+// "Posting for" says who posts it: one of the user's shuls (FR-18), or their
+// own maggid shiur at any approved shul (FR-19). A new shul comes through
+// "Become a publisher" (FR-17). The maggid shiur, room, topic and language
+// are Comboboxes: pick from the list or type a new name. "Posting for", the
+// shul, length and audience are PickLists: pick only. Both look the same.
 
 import { useState } from 'react';
 import type { NewShiur, PortalOptions, ShiurKind } from '@shiurfinder/shared';
 import { ApiRequestError, messageFor } from '../../core/api';
-import { HAS_MAPS_KEY } from '../../core/config';
-import { LocationSearch } from '../map/LocationSearch';
-import { DEFAULT_LOCATION } from '../map/useSearchLocation';
 import { Combobox, toPick } from './Combobox';
+import { PickList } from './PickList';
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** The choices in the Length dropdown, in minutes. */
-const LENGTHS = [15, 30, 45, 60, 75, 90, 120];
+/** The choices in the Length dropdown: id is the minutes. */
+const LENGTHS = [15, 30, 45, 60, 75, 90, 120].map((minutes) => ({
+  id: String(minutes),
+  name: minutes < 60 ? `${minutes} min` : `${minutes / 60} hr`,
+}));
 
 /** Today in New York as "2026-11-22", so the date picker can't go earlier. */
 function todayNy(): string {
@@ -44,16 +47,19 @@ export function ShiurForm({
   const [kind, setKind] = useState<ShiurKind>('WEEKLY');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  // Who it's posted for: 'shul', or the id of one of their maggidei shiur.
+  // PortalPage only shows the form when there's at least one choice.
+  const forShul = options.shuls.filter((choice) => choice.asShul);
+  const [postingFor, setPostingFor] = useState(
+    forShul.length > 0 ? 'shul' : (options.myMaggideiShiur[0]?.id ?? 'shul'),
+  );
+  const asRav = options.myMaggideiShiur.find((rav) => rav.id === postingFor);
+  // As a maggid shiur: any approved shul. For a shul: only the ones they post for.
+  const shulChoices = asRav ? options.shuls.filter((choice) => choice.approved) : forShul;
+  const [shulId, setShulId] = useState(shulChoices[0]?.id ?? '');
   // The Comboboxes hold text; toPick() turns it into an id or a new name on submit.
-  const [shulText, setShulText] = useState('');
   const [roomText, setRoomText] = useState('');
   const [maggidText, setMaggidText] = useState('');
-  /** A new shul's address and point, from the address search. */
-  const [newShulPlace, setNewShulPlace] = useState<{
-    address: string;
-    lat: number;
-    lng: number;
-  } | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [date, setDate] = useState('');
   const [startTime, setStartTime] = useState('20:00');
@@ -64,13 +70,9 @@ export function ShiurForm({
   // Only show "pick a day" after they've tried to post, not while they're still filling in.
   const [tried, setTried] = useState(false);
 
-  const shulPick = toPick(shulText, options.shuls);
-  const pickedShul = shulPick && 'id' in shulPick ? shulPick : null;
-  const shulIsNew = shulPick !== undefined && !pickedShul;
-  // A new shul has no rooms yet, so any room typed for it is new too.
-  const rooms = options.shuls.find((shul) => shul.id === pickedShul?.id)?.rooms ?? [];
+  const shul = shulChoices.find((choice) => choice.id === shulId);
+  const rooms = shul?.rooms ?? [];
   const missingDays = kind === 'WEEKLY' && days.length === 0;
-  const missingAddress = shulIsNew && !newShulPlace;
 
   function toggleDay(day: number) {
     setDays((current) =>
@@ -81,14 +83,14 @@ export function ShiurForm({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setTried(true);
-    if (missingDays || missingAddress || !shulPick) return;
+    if (missingDays || !shul) return;
 
     const common = {
       title,
       description,
-      shul: pickedShul ?? { name: shulText.trim(), ...newShulPlace! },
+      shul: { id: shul.id },
       room: toPick(roomText, rooms),
-      maggidShiur: toPick(maggidText, options.maggideiShiur),
+      maggidShiur: asRav ? { id: asRav.id } : toPick(maggidText, options.maggideiShiur),
       topic: toPick(topicText, options.topics),
       language: toPick(languageText, options.languages),
       audienceId,
@@ -123,15 +125,42 @@ export function ShiurForm({
         />
       </Field>
 
+      {options.myMaggideiShiur.length > 0 && (
+        <Field label="Posting for">
+          <PickList
+            value={postingFor}
+            onChange={(next) => {
+              setPostingFor(next);
+              const nextShuls =
+                next === 'shul' ? forShul : options.shuls.filter((choice) => choice.approved);
+              setShulId(nextShuls[0]?.id ?? '');
+              setRoomText('');
+            }}
+            choices={[
+              ...(forShul.length > 0 ? [{ id: 'shul', name: "A shul I'm on the team of" }] : []),
+              ...options.myMaggideiShiur.map((rav) => ({
+                id: rav.id,
+                name: `${rav.name} (maggid shiur)${rav.approved ? '' : ', waiting for approval'}`,
+              })),
+            ]}
+          />
+        </Field>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Shul">
-          <Combobox
-            required
-            noun="shul"
-            text={shulText}
-            onTextChange={setShulText}
-            choices={options.shuls}
-            placeholder="Pick or type a shul"
+        <Field label={asRav ? 'At which shul' : 'Shul'}>
+          <PickList
+            value={shulId}
+            onChange={(next) => {
+              setShulId(next);
+              // Rooms belong to one shul.
+              setRoomText('');
+            }}
+            choices={shulChoices.map((choice) => ({
+              id: choice.id,
+              name: choice.approved ? choice.name : `${choice.name} (waiting for approval)`,
+            }))}
+            placeholder="Pick a shul"
           />
         </Field>
 
@@ -141,50 +170,23 @@ export function ShiurForm({
             text={roomText}
             onTextChange={setRoomText}
             choices={rooms}
-            disabled={!shulPick}
-            placeholder={shulPick ? 'Pick or type a room' : 'Pick a shul first'}
+            // Only a shul's own team adds rooms to it.
+            placeholder={asRav ? 'Pick one of its rooms' : 'Pick or type a room'}
           />
         </Field>
       </div>
 
-      {shulIsNew && (
-        // A div, not a Field label: the address box has its own label.
-        <div className="space-y-1.5 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-          <p className="text-sm font-medium">New shul’s address</p>
-          {HAS_MAPS_KEY ? (
-            <LocationSearch
-              near={DEFAULT_LOCATION}
-              placeholder="Start typing the address, then pick it"
-              onSelect={(place) =>
-                setNewShulPlace({ address: place.label, lat: place.lat, lng: place.lng })
-              }
-            />
-          ) : (
-            <p className="text-sm text-red-600 dark:text-red-400">
-              Adding a new shul needs a Google Maps key, to find where it is.
-            </p>
-          )}
-          {newShulPlace ? (
-            <p className="text-xs text-slate-500">Pin goes at: {newShulPlace.address}</p>
-          ) : (
-            tried && (
-              <p className="text-sm text-red-600 dark:text-red-400">
-                Pick the address from the suggestions, so the shul gets a pin on the map.
-              </p>
-            )
-          )}
-        </div>
+      {!asRav && (
+        <Field label="Maggid shiur" optional>
+          <Combobox
+            noun="maggid shiur"
+            text={maggidText}
+            onTextChange={setMaggidText}
+            choices={options.maggideiShiur}
+            placeholder="Pick or type a name"
+          />
+        </Field>
       )}
-
-      <Field label="Maggid shiur" optional>
-        <Combobox
-          noun="maggid shiur"
-          text={maggidText}
-          onTextChange={setMaggidText}
-          choices={options.maggideiShiur}
-          placeholder="Pick or type a name"
-        />
-      </Field>
 
       {kind === 'WEEKLY' ? (
         <fieldset>
@@ -237,17 +239,11 @@ export function ShiurForm({
           />
         </Field>
         <Field label="Length">
-          <select
-            value={durationMinutes}
-            onChange={(event) => setDurationMinutes(Number(event.target.value))}
-            className={FIELD}
-          >
-            {LENGTHS.map((minutes) => (
-              <option key={minutes} value={minutes}>
-                {minutes < 60 ? `${minutes} min` : `${minutes / 60} hr`}
-              </option>
-            ))}
-          </select>
+          <PickList
+            value={String(durationMinutes)}
+            onChange={(next) => setDurationMinutes(Number(next))}
+            choices={LENGTHS}
+          />
         </Field>
       </div>
 
@@ -271,7 +267,12 @@ export function ShiurForm({
           />
         </Field>
         <Field label="Audience" optional>
-          <Choices value={audienceId} onChange={setAudienceId} choices={options.audiences} />
+          <PickList
+            value={audienceId}
+            onChange={setAudienceId}
+            choices={options.audiences}
+            none="None"
+          />
         </Field>
       </div>
 
@@ -333,28 +334,6 @@ function Field({
       </span>
       {children}
     </label>
-  );
-}
-
-/** A dropdown of choices where "none" is allowed. */
-function Choices({
-  value,
-  onChange,
-  choices,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  choices: { id: string; name: string }[];
-}) {
-  return (
-    <select value={value} onChange={(event) => onChange(event.target.value)} className={FIELD}>
-      <option value="">None</option>
-      {choices.map((choice) => (
-        <option key={choice.id} value={choice.id}>
-          {choice.name}
-        </option>
-      ))}
-    </select>
   );
 }
 

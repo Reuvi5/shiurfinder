@@ -26,6 +26,19 @@ const MESSAGES: Record<string, string> = {
   PUBLISHER_NOT_FOUND: 'That page could not be found.',
   DATE_PASSED: 'That date and time have already passed. Pick a later one.',
   NOT_WEEKLY: 'This shiur happens once, so it can only be saved for its date.',
+  // Publishers, teams and moderators (FR-17, FR-18, FR-23).
+  TOO_MANY_PENDING:
+    'You already have requests waiting for a moderator. Wait for an answer before asking again.',
+  REQUEST_NOT_FOUND: 'That request was already answered or no longer exists.',
+  TEAM_NOT_FOUND: 'That team could not be found.',
+  ALREADY_ON_TEAM: 'That person is already on the team.',
+  TOO_MANY_INVITES: 'This team has too many invitations waiting. Cancel some first.',
+  INVITE_NOT_FOUND: 'That invitation was already used or cancelled.',
+  INVITE_EXPIRED: 'This invitation has expired. Ask for a new one.',
+  INVITE_WRONG_EMAIL:
+    'This invitation is for a different email. Sign in with the email it was sent to.',
+  MEMBER_NOT_FOUND: 'That person is not on the team.',
+  CANT_REMOVE_ADMIN: "The team's admin can't be removed. Ask a moderator to change the admin.",
   // Reports (FR-16, features/reports/).
   ALREADY_REPORTED: 'You already reported this date.',
   ALREADY_CANCELLED: 'This date is already cancelled.',
@@ -92,26 +105,12 @@ export async function get<T>(path: string, params: Record<string, unknown> = {})
   return (await response.json()) as T;
 }
 
-/** POST JSON to a path on the server and return the JSON reply. Errors work like get(). */
-export async function post<T>(path: string, body: unknown): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'include',
-    });
-  } catch {
-    throw new ApiRequestError('NETWORK', 'Could not reach the server.');
-  }
-
-  if (!response.ok) {
-    const error: Partial<ApiError> = await response.json().catch(() => ({}));
-    throw new ApiRequestError(error.code ?? 'INTERNAL_ERROR', error.message ?? 'Request failed');
-  }
-
-  return (await response.json()) as T;
+/**
+ * POST JSON to a path on the server and return the JSON reply, or undefined
+ * for an empty one (204). Errors work like get().
+ */
+export function post<T>(path: string, body: unknown = {}): Promise<T> {
+  return send<T>('POST', path, body);
 }
 
 /** PUT JSON to a path (set something, e.g. save or follow) and return the JSON reply. Errors work like get(). */

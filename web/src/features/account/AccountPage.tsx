@@ -23,6 +23,7 @@ import {
 import { DbStatusButton } from '../db-status/DbStatusButton';
 import { ErrorBox, FIELD, LINK } from './AuthShell';
 import { FollowingSection } from '../schedule/FollowingSection';
+import { MyPublishersSection } from '../team/MyPublishersSection';
 import { useDarkMode } from './useDarkMode';
 
 /**
@@ -95,6 +96,8 @@ function Settings({ settings, onDeleted }: { settings: AccountSettings; onDelete
       <TopicsSection settings={settings} onChange={(topicIds) => save.mutate({ topicIds })} />
       {/* Who they follow (FR-12): features/schedule/FollowingSection.tsx */}
       <FollowingSection />
+      {/* Shuls they post for, and the moderator page (FR-17, FR-18): features/team/ */}
+      <MyPublishersSection />
       <AlertsSection alerts={settings.alerts} onChange={(alerts) => save.mutate({ alerts })} />
       <AppearanceSection />
       <Section title="Database" hint="Check whether the database is up, or start it.">

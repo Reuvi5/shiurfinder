@@ -1,9 +1,9 @@
-// put(), patch() and del(): what they return or throw. The server is a small fake
+// post(), put(), patch() and del(): what they return or throw. The server is a small fake
 // standing in for `fetch`, so no real network. The tests only check what
 // comes back, the way a feature would use them.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiRequestError, del, patch, put } from '../api';
+import { ApiRequestError, del, patch, post, put } from '../api';
 
 /**
  * A fake server with one account. PATCH /account changes its name (only when
@@ -126,5 +126,35 @@ describe('del()', () => {
 
   it("throws the server's error code", async () => {
     await expect(del('/no-such-thing')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('post()', () => {
+  it('returns the JSON reply', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"id":"pub-1"}', { status: 201 })),
+    );
+    expect(await post<{ id: string }>('/publisher-requests', { name: 'x' })).toEqual({
+      id: 'pub-1',
+    });
+  });
+
+  it('returns undefined for an empty reply (204), like approving a request', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 204 })),
+    );
+    expect(await post('/moderation/requests/1/approve')).toBeUndefined();
+  });
+
+  it("throws the server's error code", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"code":"NO_PERMISSION"}', { status: 403 })),
+    );
+    await expect(post('/moderation/requests/1/approve')).rejects.toMatchObject({
+      code: 'NO_PERMISSION',
+    });
   });
 });

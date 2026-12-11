@@ -27,6 +27,9 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       shiur-page/              one date of a shiur (FR-9): /shiur-page/:occurrenceId
       publishers/              shul and maggid shiur pages (FR-10): /publishers/:id
       portal/                  posting a shiur (FR-20): /portal/options, POST /portal/shiurim
+      publisher-requests/      asking to add a shul or maggid shiur (FR-17): POST /publisher-requests
+      team/                    a publisher's team and invitations (FR-18): /team/...; team.emails.ts: the invitation
+      moderation/              approving or rejecting publisher requests (FR-23): /moderation/requests/...
       account/                 account settings (FR-4): GET, PATCH and DELETE /account
       schedule/                saves, follows, My Schedule (FR-11, FR-12): /schedule, /saves/..., /follows/...
       reports/                 reporting a date isn't happening (FR-16): GET and POST /reports/:occurrenceId
@@ -36,6 +39,7 @@ server/                    The API (NestJS). Runs on http://localhost:3000
       auth/                    login (Better Auth): /auth/..., SignedInGuard, @CurrentUser(); auth.email.ts: its emails
       config/                  which website addresses may call the server
       database/                the one Prisma connection; test-db.setup.ts readies the test database
+      email/                   EmailService: sends any feature's emails (SES, the console, or a list in tests)
       errors/                  error.filter.ts: turns every error into { code, message }
       testing/                 test-app.ts (the whole server for API tests), test-data.ts (test rows)
       time/                    ny-time.ts: New York time to UTC (nyTimeToUtc)
@@ -49,6 +53,7 @@ web/                       The website (React + Vite). Runs on http://localhost:
     core/                    shared logic every feature uses
       api.ts                   get(), post(), put(), patch() and del() to the server; the error messages users see
       auth.ts                  who is signed in (useCurrentUser); sign up, in and out
+      useSignInFirst.ts        for pages that need an account: sends a guest to sign in and back
       config.ts                settings from .env (server URL, Maps key, Map ID)
     components/              shared UI used by several features
       ShiurRow.tsx             one shiur in a list
@@ -82,6 +87,12 @@ web/                       The website (React + Vite). Runs on http://localhost:
       publisher-page/        shul page (/shul/:id) and maggid shiur page (/maggid/:id)
       publisher-portal/      the "Post a shiur" form at /portal (FR-20)
         Combobox.tsx           a list you can pick from or type a new name in
+      publisher-requests/    /become-publisher : ask to add a shul, or yourself as a maggid shiur (FR-17)
+      team/                  teams (FR-18)
+        TeamPage.tsx           /team/:publisherId : who is on it, invite by email, remove, leave
+        JoinPage.tsx           /join?token=… : the invitation email's link
+        MyPublishersSection.tsx "Shuls and maggidei shiur" on /account, and the moderator page link
+      moderation/            /moderator : approve or reject new shuls and maggidei shiur (FR-23)
       schedule/              saves, follows and My Schedule (FR-11, FR-12, FR-13)
         SchedulePage.tsx       /schedule : the next 14 days, by day, with "Add all" to Google or Apple / Outlook
         SaveButton.tsx         Save on a shiur ("This date" / "Every week"); used by ShiurInfo
@@ -119,7 +130,7 @@ compile instead of breaking at runtime.
 
 ## Server: one folder per feature, three layers per folder
 
-Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/`, `reports/` and `schedule/` today) has the same files:
+Each feature folder (`map/`, `shiur-page/`, `publishers/`, `portal/`, `reports/`, `schedule/`, `publisher-requests/`, `team/` and `moderation/` today) has the same files:
 
 | File                 | Its job                                                         | Should never     |
 | -------------------- | --------------------------------------------------------------- | ---------------- |
@@ -199,24 +210,25 @@ dragged it. Instead:
   it is. With location off, there's no dot, so it just zooms to the shul. For
   a shul pin, it only pans enough to fit the card.
 
-**Posting a shiur (FR-20).** `/portal` shows `ShiurForm`. `GET /portal/options`
-fills its lists, and `POST /portal/shiurim` saves. The shul, maggid shiur, room,
-topic and language are `Combobox`es: pick from the list or type a new name. Each is
-sent as `{ id }` or `{ name }` (`PickOrNew` in `shared/portal.ts`). A typed name that
-matches an existing one, ignoring capitals, reuses it, so "gemara" doesn't add a
-second Gemara. Shuls are the exception, since two towns can each have a Beth Israel.
-A new shul also needs its address, picked with the map's `LocationSearch`, which
-gives it a point on the map.
+**Posting a shiur (FR-20).** `/portal` needs sign-in and shows `ShiurForm`.
+`GET /portal/options` fills its lists, and `POST /portal/shiurim` saves. "Posting
+for" picks who posts it: one of the user's shuls, or their own maggid shiur at any
+approved shul (FR-19). As a maggid shiur, they're sent as the shiur's
+`maggidShiur`, so it's one shiur with both: one pin, on both pages. They can pick
+the shul's rooms but not add one (only its team can).
+The maggid shiur, room, topic and language are `Combobox`es: pick from the list or
+type a new name. Each is sent as `{ id }` or `{ name }` (`PickOrNew` in
+`shared/portal.ts`). A typed name that matches an existing one, ignoring capitals,
+reuses it, so "gemara" doesn't add a second Gemara.
 
 The server checks that picked ids exist and fit together (a picked room must be the
-shul's own). It then saves everything in one transaction: any new shul, maggid shiur,
+shul's own). It then saves everything in one transaction: any new maggid shiur,
 room, topic or language, then the shiur and its dates. A featured shiur gets one
 date; a weekly one gets 8 weeks of dates (the nightly job in the design doc will keep
-them topped up). The map reads the same tables, so the shiur is on it as soon as the
-request returns. The form then clears TanStack Query's cache so the map doesn't show
-old results. There are no teams or moderators yet, so new shuls and maggidei shiur are approved
-straight away. Once teams are built (FR-18), only the shul's team may post for it, and new
-ones wait for a moderator (FR-23, NFR-4).
+them topped up). The map reads the same tables, so at an approved shul the shiur is on it as soon
+as the request returns. The form then clears TanStack Query's cache so the map
+doesn't show old results. A typed-in maggid shiur is saved unapproved: the shiur
+shows, but not their name, until a moderator approves them (NFR-4).
 
 **Saves, follows and My Schedule (FR-11, FR-12).** `server/src/features/schedule/`.
 Every route needs an account, and the user always comes from `@CurrentUser()`,
@@ -334,7 +346,8 @@ account also deletes its unused reset links.
 **Account emails** (`auth.email.ts`) go through Amazon SES once its four values
 are in `.env`; until then they're printed in the server console. A failed send
 is logged (never with the link) and the request carries on, so sign-up works
-with SES down.
+with SES down. The SES setup itself is shared with every other email
+(`core/email/email.ts`, see "Emails" below).
 
 ## Account settings (FR-4)
 
@@ -357,6 +370,59 @@ Tailwind's `dark:` styles look for. It's kept in the browser, so guests have it
 too, and copied into the account at sign-up. Signed in, the account's choice
 wins. `index.html` applies it before the page draws, so it doesn't flash white.
 Every new page needs `dark:` styles, or it looks broken in dark mode.
+
+## Publishers, teams and moderators (FR-17, FR-18, FR-23)
+
+The roles (SRS 1.5) and where each is stored:
+
+| Role | Stored as | How someone gets it |
+| --- | --- | --- |
+| Guest | nothing | not signed in |
+| User | a `User` with a verified email | signs up (FR-2) |
+| Publisher admin | `TeamMember` with role `ADMIN` | asks at `/become-publisher` (FR-17) |
+| Delegate | `TeamMember` with role `DELEGATE` | the admin invites them by email (FR-18) |
+| Moderator | `User.isModerator = true` | set by hand in the database; sign-up can't set it |
+
+`SignedInGuard` only checks someone is signed in. Who may do what is checked
+in each service (NFR-4): the portal (a shul's team or a moderator for the
+shul; a maggid shiur's team as that maggid shiur, at any approved shul), `team.service.ts` and `moderation.service.ts`.
+
+**Asking (FR-17).** `POST /publisher-requests` saves an unapproved `Publisher`
+with the asker as its `ADMIN`, and emails every moderator. They can already
+invite their team and post; nothing shows to the public until it's approved,
+since every public query checks `Publisher.approved`. Three requests waiting
+per person, at most.
+
+**Approving (FR-23).** `/moderator` lists every unapproved publisher, oldest
+first, with its contact to check. Approve sets `approved`; Reject deletes it,
+with its team, invitations, rooms and shiurim (the team chose deleting over
+keeping a "rejected" row: the email is the record). Either way the admins get
+an email. Two moderators answering at once: the second gets
+`REQUEST_NOT_FOUND`, and no second email goes out. Reviewing reports, editing
+listings, suspending accounts and changing the admin are FR-23 too, not built yet.
+
+**Teams and invitations (FR-18).** The admin (or a moderator) invites by email
+at `/team/:id`. The email links to `/join?token=…`, which works for 7 days.
+Only a sha256 of the token is saved (`TeamInvite.tokenHash`), so reading the
+database isn't enough to join. A guest is sent to sign in or sign up with
+`?redirect=` back to `/join`, so it works for someone with no account yet. Only
+the account with the invited email can accept. Inviting the same email again
+replaces the old link. A delegate can leave; nobody can remove the admin here.
+Deleting the person who sent an invite keeps the invite (`invitedById` goes to
+null, like change history): it belongs to the team.
+
+## Emails
+
+`core/email/`: `EmailService.send()` sends one email and never throws; a
+failure is logged without the email's body (it may hold a link that lets
+someone in). Write an email with `writeEmail(to, subject, lines, button)`; it
+escapes everything, so a name someone typed can't add HTML. Keep each
+feature's wording in its own `<feature>.emails.ts`.
+
+How it leaves the server is decided once, at startup (`chooseSender`): SES when
+its four values are in `.env`, otherwise the server console. In tests
+(`NODE_ENV=test`) nothing is sent: emails go into `EmailService.sent`, so a
+test can read the link, e.g. `app.get(EmailService).sent`.
 
 ## Database notes
 

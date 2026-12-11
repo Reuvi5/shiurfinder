@@ -76,7 +76,7 @@ describe('FR-20 fields every shiur has', () => {
   });
 });
 
-describe('FR-20 picking or typing in a shul, maggid shiur, room, topic or language', () => {
+describe('FR-20 picking a shul, and picking or typing in a maggid shiur, room, topic or language', () => {
   it('takes either an id or a new name, not both', () => {
     expect(parse({ ...WEEKLY, topic: { id: 'topic-1' } }).success).toBe(true);
     expect(parse({ ...WEEKLY, topic: { name: 'Gemara' } }).success).toBe(true);
@@ -84,12 +84,10 @@ describe('FR-20 picking or typing in a shul, maggid shiur, room, topic or langua
     expect(parse({ ...WEEKLY, maggidShiur: { name: '  ' } }).success).toBe(false);
   });
 
-  it('needs a new shul to have its address and map point', () => {
+  it('takes a shul only from the list: a new one comes through FR-17', () => {
     const shul = { name: 'Bais Chaim', address: '1 Main St, Teaneck, NJ', lat: 40.9, lng: -74 };
-    expect(parse({ ...WEEKLY, shul }).success).toBe(true);
-    expect(parse({ ...WEEKLY, shul: { ...shul, address: '' } }).success).toBe(false);
-    expect(parse({ ...WEEKLY, shul: { ...shul, lat: 91 } }).success).toBe(false);
-    const { lng: _lng, ...noPoint } = shul;
-    expect(parse({ ...WEEKLY, shul: noPoint }).success).toBe(false);
+    expect(parse({ ...WEEKLY, shul: { id: 'shul-1' } }).success).toBe(true);
+    expect(parse({ ...WEEKLY, shul }).success).toBe(false);
+    expect(parse({ ...WEEKLY, shul: { name: 'Bais Chaim' } }).success).toBe(false);
   });
 });
