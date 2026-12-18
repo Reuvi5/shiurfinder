@@ -11,8 +11,12 @@ import { inferAdditionalFields } from 'better-auth/client/plugins';
 import { API_URL } from './config';
 
 export const authClient = createAuthClient({
-  baseURL: API_URL,
-  basePath: '/auth', // AUTH_PATH in server/src/core/auth/auth.config.ts
+  // Where Better Auth's endpoints are: the server's address plus /auth (AUTH_PATH
+  // in server/src/core/auth/auth.config.ts). It's part of baseURL, not a
+  // separate basePath, because Better Auth ignores basePath when baseURL already
+  // has a path, as it does online (https://shiurfinder.xyz/api), and the
+  // website would then ask for /api/get-session instead of /api/auth/get-session.
+  baseURL: `${API_URL}/auth`,
   // Our extra fields on User (server/src/core/auth/auth.config.ts), so they're
   // typed below. darkMode can be sent at sign-up (FR-4).
   plugins: [
