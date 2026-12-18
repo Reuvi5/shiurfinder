@@ -82,6 +82,15 @@ export class AccountQueries {
     });
   }
 
+  /** The user's own alert topic, to read before the row goes (FR-15). */
+  async findTopicArn(userId: string): Promise<string | null> {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { snsTopicArn: true },
+    });
+    return row?.snsTopicArn ?? null;
+  }
+
   /**
    * Deletes the user. The database removes everything else of theirs with it
    * (schema.prisma, onDelete: Cascade): sessions, logins, saves, follows,

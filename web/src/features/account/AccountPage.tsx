@@ -213,7 +213,10 @@ function AlertsSection({
   onChange: (alerts: Partial<AlertChoices>) => void;
 }) {
   return (
-    <Section title="Alerts" hint="What we let you know about.">
+    <Section
+      title="Alerts"
+      hint="What we let you know about. The first time, Amazon emails you to confirm — look for &ldquo;AWS Notification - Subscription Confirmation&rdquo; and open its link, or alerts won't reach you."
+    >
       <div className="space-y-2">
         {ALERTS.map(({ key, label }) => (
           <label key={key} className="flex items-center gap-2 text-sm">

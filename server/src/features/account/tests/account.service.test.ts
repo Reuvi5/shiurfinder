@@ -3,6 +3,7 @@
 
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { NotificationsService } from '../../../core/notifications/notifications.service';
 import type { AccountQueries, SettingsRow, SettingsUpdate } from '../account.queries';
 import { AccountService } from '../account.service';
 
@@ -22,7 +23,9 @@ const TOPICS = [
 ];
 
 /** A fake database with one user. `saved` shows what update() was given. */
-function serviceWith(world: { row?: SettingsRow | null; picked?: string[] } = {}) {
+function serviceWith(
+  world: { row?: SettingsRow | null; picked?: string[]; topicArn?: string | null } = {},
+) {
   const saved: { columns?: SettingsUpdate; topicIds?: string[] }[] = [];
   let deleted = false;
   const queries = {
@@ -39,8 +42,11 @@ function serviceWith(world: { row?: SettingsRow | null; picked?: string[] } = {}
       deleted = true;
       return true;
     },
+    findTopicArn: async () => world.topicArn ?? null,
   } as unknown as AccountQueries;
-  return { service: new AccountService(queries), saved };
+  // No notifier, so the service keeps what it would have removed in `removed`.
+  const alerts = new NotificationsService(null);
+  return { service: new AccountService(queries, alerts), saved, alerts };
 }
 
 describe('FR-4 showing the settings', () => {
@@ -146,5 +152,18 @@ describe('FR-4 deleting the account', () => {
     await service.delete('user-1');
 
     await expect(service.delete('user-1')).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  // FR-15: the topic is Amazon's, so deleting the row isn't enough to stop it.
+  it('removes their alert topic too', async () => {
+    const { service } = serviceWith({ topicArn: 'arn:aws:sns:us-east-1:1:shiurfinder-user-1' });
+
+    await expect(service.delete('user-1')).resolves.toBeUndefined();
+  });
+
+  it('still deletes an account that never had a topic', async () => {
+    const { service } = serviceWith({ topicArn: null });
+
+    await expect(service.delete('user-1')).resolves.toBeUndefined();
   });
 });
