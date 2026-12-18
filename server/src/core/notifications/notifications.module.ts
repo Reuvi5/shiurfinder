@@ -8,12 +8,15 @@
 import { Global, Module } from '@nestjs/common';
 import { chooseNotifier } from './notifications';
 import { NotificationsService } from './notifications.service';
+import { choosePusher, pushPublicKey } from './push';
+import { PushService } from './push.service';
 
 @Global()
 @Module({
   providers: [
     { provide: NotificationsService, useFactory: () => new NotificationsService(chooseNotifier()) },
+    { provide: PushService, useFactory: () => new PushService(choosePusher(), pushPublicKey()) },
   ],
-  exports: [NotificationsService],
+  exports: [NotificationsService, PushService],
 })
 export class NotificationsModule {}

@@ -31,6 +31,7 @@
     "better-auth": "^1.7.27",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "web-push": "^4.0.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
@@ -40,6 +41,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^22.9.0",
     "@types/supertest": "^7.2.1",
+    "@types/web-push": "^3.6.4",
     "dotenv-cli": "^7.4.2",
     "prisma": "^5.22.0",
     "supertest": "^7.3.2",

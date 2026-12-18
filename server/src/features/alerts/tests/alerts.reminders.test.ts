@@ -1,11 +1,15 @@
-// The every-minute reminder job (FR-15): what it sends, and that it writes
-// each one down before sending so nobody is reminded twice.
+// The every-minute reminder job (FR-15): what it sends, who gets a browser
+// notification rather than an email, and that it writes each one down before
+// sending so nobody is reminded twice.
 
 import { Logger } from '@nestjs/common';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NotificationsService } from '../../../core/notifications/notifications.service';
+import type { BrowserSubscription } from '../../../core/notifications/push';
+import { PushService } from '../../../core/notifications/push.service';
+import type { PushQueries } from '../alerts.push.queries';
 import type { AlertsQueries, DueReminder } from '../alerts.queries';
-import { reminderAlert, RemindersJob } from '../alerts.reminders';
+import { reminderAlert, reminderPush, RemindersJob } from '../alerts.reminders';
 
 const DUE: DueReminder = {
   userId: 'user-1',
@@ -17,14 +21,25 @@ const DUE: DueReminder = {
   minutesAway: 25,
 };
 
+const BROWSER: BrowserSubscription = {
+  endpoint: 'https://push.example.test/abc',
+  p256dh: 'key',
+  auth: 'secret',
+};
+
 beforeAll(() => {
   Logger.overrideLogger(false);
 });
 
-/** The job with a fake database. `order` shows what it did, and when. */
-function jobWith(due: DueReminder[]) {
+/**
+ * The job with a fake database. `subscribed` says who has a browser; anyone
+ * not in it gets an email instead.
+ */
+function jobWith(due: DueReminder[], subscribed: Record<string, BrowserSubscription[]> = {}) {
   const order: string[] = [];
   const recorded: { userId: string; occurrenceId: string }[] = [];
+  const removed: string[] = [];
+
   const queries = {
     findDueReminders: async () => {
       order.push('found');
@@ -36,9 +51,19 @@ function jobWith(due: DueReminder[]) {
     },
   } as unknown as AlertsQueries;
 
+  const browsers = {
+    findForUsers: async (userIds: string[]) =>
+      new Map(userIds.map((id) => [id, subscribed[id] ?? []])),
+    removeGone: async (endpoints: string[]) => {
+      removed.push(...endpoints);
+    },
+  } as unknown as PushQueries;
+
   const alerts = new NotificationsService(null);
-  const job = new RemindersJob(queries, alerts);
-  return { job, alerts, order, recorded };
+  // No sender and no key: notifications are kept in `pushes.sent`.
+  const pushes = new PushService(null, null);
+  const job = new RemindersJob(queries, alerts, pushes, browsers);
+  return { job, alerts, pushes, order, recorded, removed };
 }
 
 describe('what a reminder says', () => {
@@ -52,8 +77,9 @@ describe('what a reminder says', () => {
   });
 
   it('leaves out a shul it has no name for (a maggid shiur on their own)', () => {
-    const alert = reminderAlert({ ...DUE, shulName: null });
-    expect(alert.message).toContain('Daf Yomi starts in 25 minutes.');
+    expect(reminderAlert({ ...DUE, shulName: null }).message).toContain(
+      'Daf Yomi starts in 25 minutes.',
+    );
   });
 
   it('says one minute, not one minutes', () => {
@@ -62,6 +88,14 @@ describe('what a reminder says', () => {
 
   it('never counts down past one, however close it is', () => {
     expect(reminderAlert({ ...DUE, minutesAway: 0 }).message).toContain('starts in 1 minute at');
+  });
+
+  it('as a notification, says the same and clicks through to the shiur', () => {
+    expect(reminderPush(DUE)).toEqual({
+      title: 'Starting soon: Daf Yomi',
+      body: 'Daf Yomi starts in 25 minutes at Congregation Beth Aaron.',
+      url: '/shiur/occ-1',
+    });
   });
 });
 
@@ -74,14 +108,39 @@ describe('one run of the job', () => {
     expect(recorded).toHaveLength(0);
   });
 
-  it('sends one alert for each reminder due', async () => {
-    const { job, alerts } = jobWith([DUE, { ...DUE, occurrenceId: 'occ-2', title: 'Halacha' }]);
+  it('emails someone with no browser subscribed', async () => {
+    const { job, alerts, pushes } = jobWith([DUE]);
+
+    expect(await job.run()).toBe(1);
+    expect(alerts.sent.map((a) => a.subject)).toEqual(['Starting soon: Daf Yomi']);
+    expect(pushes.sent).toHaveLength(0);
+  });
+
+  // The design document: a browser notification when they allowed one,
+  // otherwise an email. Not both.
+  it('notifies a subscribed browser instead of emailing', async () => {
+    const { job, alerts, pushes } = jobWith([DUE], { 'user-1': [BROWSER] });
+
+    expect(await job.run()).toBe(1);
+    expect(pushes.sent.map((p) => p.message.title)).toEqual(['Starting soon: Daf Yomi']);
+    expect(alerts.sent).toHaveLength(0);
+  });
+
+  it('notifies every browser that person has', async () => {
+    const second = { ...BROWSER, endpoint: 'https://push.example.test/def' };
+    const { job, pushes } = jobWith([DUE], { 'user-1': [BROWSER, second] });
+    await job.run();
+
+    expect(pushes.sent.map((p) => p.endpoint)).toEqual([BROWSER.endpoint, second.endpoint]);
+  });
+
+  it('sends each person the way that suits them, in one run', async () => {
+    const other = { ...DUE, userId: 'user-2', topicArn: 'arn:two' };
+    const { job, alerts, pushes } = jobWith([DUE, other], { 'user-1': [BROWSER] });
 
     expect(await job.run()).toBe(2);
-    expect(alerts.sent.map((alert) => alert.subject)).toEqual([
-      'Starting soon: Daf Yomi',
-      'Starting soon: Halacha',
-    ]);
+    expect(pushes.sent).toHaveLength(1);
+    expect(alerts.sent.map((a) => a.topicArn)).toEqual(['arn:two']);
   });
 
   // The order matters: the other way round, a server that died in between
@@ -119,7 +178,13 @@ describe('the minute tick', () => {
         throw new Error('the database is down');
       },
     } as unknown as AlertsQueries;
-    const job = new RemindersJob(queries, new NotificationsService(null));
+    const browsers = {} as unknown as PushQueries;
+    const job = new RemindersJob(
+      queries,
+      new NotificationsService(null),
+      new PushService(null, null),
+      browsers,
+    );
 
     await expect(job.run()).rejects.toThrow('the database is down');
     // everyMinute catches it, so the scheduler keeps calling.

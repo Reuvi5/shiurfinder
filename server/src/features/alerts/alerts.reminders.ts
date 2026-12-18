@@ -10,8 +10,11 @@
 
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { NotificationsService } from '../../core/notifications/notifications.service';
 import { writeAlert } from '../../core/notifications/notifications';
+import { NotificationsService } from '../../core/notifications/notifications.service';
+import type { PushMessage } from '../../core/notifications/push';
+import { PushService } from '../../core/notifications/push.service';
+import { PushQueries } from './alerts.push.queries';
 import { AlertsQueries, type DueReminder } from './alerts.queries';
 
 /** How long before a shiur its reminder goes out. */
@@ -27,6 +30,8 @@ export class RemindersJob {
   constructor(
     private readonly queries: AlertsQueries,
     private readonly alerts: NotificationsService,
+    private readonly pushes: PushService,
+    private readonly browsers: PushQueries,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -55,6 +60,9 @@ export class RemindersJob {
    * Written down first on purpose. If the server dies in between, somebody
    * misses one reminder; the other way round, every run would send the same
    * reminders again, every minute, until it came back.
+   *
+   * Each person gets a browser notification if they allowed one, and an email
+   * through their SNS topic if they didn't (design document, Notifications).
    */
   async run(): Promise<number> {
     const due = await this.queries.findDueReminders(REMINDER_MINUTES);
@@ -63,20 +71,50 @@ export class RemindersJob {
     await this.queries.recordReminders(
       due.map(({ userId, occurrenceId }) => ({ userId, occurrenceId })),
     );
-    await this.alerts.sendAll(due.map(reminderAlert));
 
-    this.logger.log(`Sent ${due.length} reminder(s)`);
+    const subscribed = await this.browsers.findForUsers([...new Set(due.map((r) => r.userId))]);
+    const byEmail = due.filter((r) => !subscribed.get(r.userId)?.length);
+    const byBrowser = due.filter((r) => subscribed.get(r.userId)?.length);
+
+    const [, gone] = await Promise.all([
+      this.alerts.sendAll(byEmail.map(reminderAlert)),
+      Promise.all(
+        byBrowser.map((r) => this.pushes.send(subscribed.get(r.userId)!, reminderPush(r))),
+      ),
+    ]);
+
+    // Browsers that have unsubscribed, so later alerts don't try them again.
+    await this.browsers.removeGone([...new Set(gone.flat())]);
+
+    this.logger.log(
+      `Sent ${due.length} reminder(s): ${byBrowser.length} to a browser, ${byEmail.length} by email`,
+    );
     return due.length;
   }
 }
 
-/** What a reminder says, e.g. "Starting in 25 minutes: Daf Yomi". */
+/** What a reminder email says, e.g. "Starting in 25 minutes: Daf Yomi". */
 export function reminderAlert(reminder: DueReminder) {
-  const where = reminder.shulName ? ` at ${reminder.shulName}` : '';
-  const minutes = Math.max(1, reminder.minutesAway);
   return writeAlert(reminder.topicArn, `Starting soon: ${reminder.title}`, [
-    `${reminder.title} starts in ${minutes} minute${minutes === 1 ? '' : 's'}${where}.`,
+    `${sentenceFor(reminder)}`,
     `It begins at ${reminder.startsAtLabel}.`,
     'You saved this shiur. You can turn reminders off on your account page.',
   ]);
+}
+
+/** The same reminder as a browser notification, which clicks through to the shiur. */
+export function reminderPush(reminder: DueReminder): PushMessage {
+  return {
+    title: `Starting soon: ${reminder.title}`,
+    body: sentenceFor(reminder),
+    url: `/shiur/${reminder.occurrenceId}`,
+  };
+}
+
+/** "Daf Yomi starts in 25 minutes at Congregation Beth Aaron." */
+function sentenceFor(reminder: DueReminder): string {
+  const where = reminder.shulName ? ` at ${reminder.shulName}` : '';
+  // Never below one: "starts in 0 minutes" reads as though it already has.
+  const minutes = Math.max(1, reminder.minutesAway);
+  return `${reminder.title} starts in ${minutes} minute${minutes === 1 ? '' : 's'}${where}.`;
 }
