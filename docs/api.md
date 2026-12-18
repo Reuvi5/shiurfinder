@@ -15,6 +15,7 @@ needs an account (`@UseGuards(SignedInGuard)`, see `server/src/core/auth/`).
 | Route | What it does | Sign-in | Input | Reply (in `shared/`) | Errors |
 | --- | --- | --- | --- | --- | --- |
 | `GET /health` | Is the server up, can it reach the database | No | none | `{ status, db, postgis }` | none (`db: "down"` instead) |
+| `POST /sns/events` | Where Amazon posts what we published: subscription confirmations and shiur events (FR-15). Not for the website. No sign-in, because Amazon can't sign in: Amazon's signature is checked instead, and a message without a real one is refused. Amazon sends `text/plain`, parsed for this path in `app.setup.ts` | No | body: Amazon's message | `{ ok: true }` | `NOT_FROM_SNS` |
 | `GET /db-status` | Can the server query the database, and what AWS says about it (`available`, `stopped`, `starting`, ...). Never calls AWS for a local database | No | none | `DbStatus` (db-status.ts) | none (`problem` says why AWS couldn't be asked) |
 | `POST /db-status/start` | Start the AWS database if it's stopped. No sign-in, since accounts are in the database: it needs `DB_ADMIN_KEY` instead. 5 wrong keys locks it for 15 minutes | No | body: `StartDatabase` (db-status.ts) | `DbStatus` (db-status.ts) | `INVALID_REQUEST`, `NO_ADMIN_KEY`, `WRONG_ADMIN_KEY`, `TOO_MANY_REQUESTS`, `DB_NOT_STOPPED`, `AWS_UNAVAILABLE` |
 | `GET /map/search` | Pins and the Weekly and Featured lists (FR-5, FR-8) | No | `lat`, `lng` (required); `radiusMiles` (up to 100), `q`, `topic`, `language`, `audience`, `dayOfWeek` (0 = Sunday), `afterTime`, `beforeTime` (`"19:30"`) | `MapSearchResult` (map.ts) | `INVALID_REQUEST` |
@@ -119,7 +120,7 @@ The Hebrew date uses Node's built-in `Intl`, so it needs no service.
 
 | Service             | Will be used for                                         |
 | ------------------- | -------------------------------------------------------- |
-| AWS SNS             | Alert and reminder emails                                |
+| AWS SNS             | Alert and reminder emails; carries our own events to `POST /sns/events` |
 | web-push            | Browser notifications                                    |
 | Google Routes API   | Walking and driving times                                |
 | Amazon S3           | Flyers, shul logos and maggid shiur photos               |
