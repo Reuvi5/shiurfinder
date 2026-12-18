@@ -1,13 +1,14 @@
 // Posting a shiur through the whole server, on a real database (FR-20): the
 // dates it makes in New York time, that it shows up on the map right away,
-// new names typed into the form, and what is turned down (NFR-4).
+// new names typed into the form, and what is turned down, including a guest
+// and someone not on the shul's team (NFR-4).
 
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../../../core/database/prisma.service';
 import { milesEast, nyAt, TestData, testPlace } from '../../../core/testing/test-data';
-import { startTestApp } from '../../../core/testing/test-app';
+import { signUp, startTestApp } from '../../../core/testing/test-app';
 import { PortalQueries } from '../portal.queries';
 
 const prisma = new PrismaService();
@@ -16,10 +17,17 @@ const HERE = testPlace(7);
 const data = new TestData(prisma, HERE);
 let app: INestApplication;
 let ids: Record<string, string> = {};
+/** Login cookies: on Portal Shul's team, on nobody's team, and a moderator. */
+let member = '';
+let stranger = '';
+let moderator = '';
+/** On the team of Portal Team Rav (a maggid shiur), and no shul. */
+let ravTeam = '';
 
 beforeAll(async () => {
   app = await startTestApp();
   const shul = await data.shul({ name: 'Portal Shul' });
+  const pendingShul = await data.shul({ name: 'Portal Pending Shul', approved: false });
   const otherShul = await data.shul({ name: 'Portal Other Shul', at: milesEast(HERE, 30) });
   const hiddenShul = await data.shul({ name: 'Portal Hidden Shul', approved: false });
   const noPointShul = await data.shul({ name: 'Portal No Point Shul', at: null });
@@ -27,8 +35,29 @@ beforeAll(async () => {
   const room = await data.room(shul.id, 'Portal Room');
   const otherRoom = await data.room(otherShul.id, 'Portal Other Room');
   const topic = await data.topic('Portal Gemara');
+
+  const signedIn = await signUp(app, data);
+  member = signedIn.cookie;
+  // Also on the team of a shul with no map point, to show it stays out.
+  for (const publisherId of [shul.id, pendingShul.id, noPointShul.id]) {
+    await prisma.teamMember.create({ data: { userId: signedIn.userId, publisherId } });
+  }
+  ({ cookie: stranger } = await signUp(app, data));
+  const rav = await data.maggidShiur({ name: 'Portal Team Rav' });
+  const ravMember = await signUp(app, data);
+  await prisma.teamMember.create({
+    data: { userId: ravMember.userId, publisherId: rav.id, role: 'ADMIN' },
+  });
+  ravTeam = ravMember.cookie;
+  const mod = await signUp(app, data);
+  await prisma.user.update({ where: { id: mod.userId }, data: { isModerator: true } });
+  moderator = mod.cookie;
+
   ids = {
     shul: shul.id,
+    pendingShul: pendingShul.id,
+    rav: rav.id,
+    otherShul: otherShul.id,
     hiddenShul: hiddenShul.id,
     noPointShul: noPointShul.id,
     hiddenRav: hiddenRav.id,
@@ -44,12 +73,13 @@ afterAll(async () => {
   await app.close();
 });
 
-/** Posts a shiur and checks the status. A created one is tracked so cleanUp removes it. */
-async function post(body: object, status: number) {
-  const response = await request(app.getHttpServer())
-    .post('/portal/shiurim')
-    .send(body)
-    .expect(status);
+/**
+ * Posts a shiur as `cookie` (the team member unless told otherwise) and checks
+ * the status. A created one is tracked so cleanUp removes it.
+ */
+async function post(body: object, status: number, cookie: string | null = member) {
+  const req = request(app.getHttpServer()).post('/portal/shiurim').send(body);
+  const response = await (cookie ? req.set('Cookie', cookie) : req).expect(status);
   if (response.body.shiurId) data.track({ shiurId: response.body.shiurId });
   return response;
 }
@@ -160,30 +190,34 @@ describe('FR-20 posting a featured shiur', () => {
 });
 
 describe('FR-20 typing in new names', () => {
-  it('adds a new shul with its map point, so its shiur is on the map', async () => {
-    const at = milesEast(HERE, 60);
+  it('adds a typed-in maggid shiur unapproved: the shiur shows, their name waits (NFR-4)', async () => {
     const response = await post(
       {
         kind: 'WEEKLY',
-        title: 'Portal New Shul Shiur',
-        shul: { name: 'Portal Typed Shul', address: '1 Main St', lat: at.lat, lng: at.lng },
+        title: 'Portal Typed Rav Shiur',
+        shul: { id: ids.shul },
+        maggidShiur: { name: 'Portal Typed Rav' },
         room: { name: 'Typed Room' },
-        startTime: '20:00',
+        startTime: '21:00',
         daysOfWeek: [TOMORROW_NY_DAY],
       },
       201,
     );
-    const shiur = await prisma.shiur.findUniqueOrThrow({ where: { id: response.body.shiurId } });
-    data.track({ publisherId: shiur.shulId! });
+    const shiur = await prisma.shiur.findUniqueOrThrow({
+      where: { id: response.body.shiurId },
+      include: { maggidShiur: true, room: true },
+    });
+    data.track({ publisherId: shiur.maggidShiurId! });
+    expect(shiur.maggidShiur).toMatchObject({ name: 'Portal Typed Rav', approved: false });
+    expect(shiur.room?.name).toBe('Typed Room');
 
     const map = await request(app.getHttpServer())
-      .get(`/map/search?lat=${at.lat}&lng=${at.lng}&radiusMiles=1`)
+      .get(`/map/search?lat=${HERE.lat}&lng=${HERE.lng}`)
       .expect(200);
-    expect(map.body.pins).toEqual([expect.objectContaining({ name: 'Portal Typed Shul' })]);
-    expect(map.body.weekly[0]).toMatchObject({
-      title: 'Portal New Shul Shiur',
-      room: 'Typed Room',
-    });
+    const row = map.body.weekly.find(
+      (item: { occurrenceId: string }) => item.occurrenceId === response.body.firstOccurrenceId,
+    );
+    expect(row).toMatchObject({ title: 'Portal Typed Rav Shiur', maggidShiur: null });
   });
 
   it('uses an existing topic when the typed name matches, ignoring capitals', async () => {
@@ -203,10 +237,132 @@ describe('FR-20 typing in new names', () => {
   });
 });
 
+describe('FR-20 who may post (NFR-4)', () => {
+  const weekly = { kind: 'WEEKLY', title: 'Portal Who', startTime: '20:00', daysOfWeek: [1] };
+
+  it('turns a guest away', async () => {
+    const response = await post({ ...weekly, shul: { id: ids.shul } }, 401, null);
+    expect(response.body.code).toBe('NOT_SIGNED_IN');
+  });
+
+  it("turns away someone not on the shul's team, the same as a missing shul, and saves nothing", async () => {
+    const before = await prisma.shiur.count({ where: { shulId: ids.shul } });
+    const notTheirs = await post({ ...weekly, shul: { id: ids.shul } }, 404, stranger);
+    const missing = await post({ ...weekly, shul: { id: 'no-such-id' } }, 404, stranger);
+    expect(notTheirs.body).toEqual(missing.body);
+    expect(await prisma.shiur.count({ where: { shulId: ids.shul } })).toBe(before);
+  });
+
+  it('lets a moderator post at any approved shul', async () => {
+    await post(
+      { ...weekly, title: 'Portal By Moderator', shul: { id: ids.otherShul } },
+      201,
+      moderator,
+    );
+  });
+
+  it("doesn't let a moderator post at a shul still waiting for approval", async () => {
+    await post({ ...weekly, shul: { id: ids.pendingShul } }, 404, moderator);
+  });
+
+  it('lets the team post at its shul while it waits, hidden from the map till approved', async () => {
+    const response = await post(
+      {
+        ...weekly,
+        title: 'Portal Pending Shiur',
+        shul: { id: ids.pendingShul },
+        daysOfWeek: [TOMORROW_NY_DAY],
+      },
+      201,
+    );
+    const map = await request(app.getHttpServer())
+      .get(`/map/search?lat=${HERE.lat}&lng=${HERE.lng}`)
+      .expect(200);
+    const titles = map.body.weekly.map((item: { title: string }) => item.title);
+    expect(titles).not.toContain('Portal Pending Shiur');
+    expect(response.body.occurrenceCount).toBe(8);
+  });
+});
+
+describe('FR-19 posting as a maggid shiur', () => {
+  const weekly = { kind: 'WEEKLY', startTime: '18:00', daysOfWeek: [TOMORROW_NY_DAY] };
+
+  it('posts at any approved shul: one pin, with the maggid shiur named', async () => {
+    const response = await post(
+      {
+        ...weekly,
+        title: 'Portal Rav Posted',
+        shul: { id: ids.shul },
+        maggidShiur: { id: ids.rav },
+      },
+      201,
+      ravTeam,
+    );
+
+    const shiur = await prisma.shiur.findUniqueOrThrow({ where: { id: response.body.shiurId } });
+    expect(shiur).toMatchObject({ shulId: ids.shul, maggidShiurId: ids.rav });
+    const map = await request(app.getHttpServer())
+      .get(`/map/search?lat=${HERE.lat}&lng=${HERE.lng}`)
+      .expect(200);
+    expect(map.body.weekly).toContainEqual(
+      expect.objectContaining({
+        title: 'Portal Rav Posted',
+        maggidShiur: { id: ids.rav, name: 'Portal Team Rav' },
+      }),
+    );
+  });
+
+  it("can't post for the shul itself, or as a maggid shiur they aren't on (NFR-4)", async () => {
+    await post({ ...weekly, title: 'Portal Rav No', shul: { id: ids.shul } }, 404, ravTeam);
+    await post(
+      {
+        ...weekly,
+        title: 'Portal Not Theirs',
+        shul: { id: ids.shul },
+        maggidShiur: { id: ids.rav },
+      },
+      404,
+      stranger,
+    );
+  });
+
+  it("can't post at a shul still waiting for approval, or add a room to someone's shul", async () => {
+    const asRav = { ...weekly, title: 'Portal Rav No', maggidShiur: { id: ids.rav } };
+    await post({ ...asRav, shul: { id: ids.pendingShul } }, 404, ravTeam);
+    const room = await post(
+      { ...asRav, shul: { id: ids.shul }, room: { name: 'Rav Room' } },
+      400,
+      ravTeam,
+    );
+    expect(room.body.code).toBe('INVALID_REQUEST');
+  });
+
+  it('is offered every approved shul and their own maggid shiur', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/portal/options')
+      .set('Cookie', ravTeam)
+      .expect(200);
+    expect(response.body.myMaggideiShiur).toEqual([
+      { id: ids.rav, name: 'Portal Team Rav', approved: true },
+    ]);
+    const shul = response.body.shuls.find((s: { id: string }) => s.id === ids.shul);
+    expect(shul).toMatchObject({ approved: true, asShul: false });
+    const offered = response.body.shuls.map((s: { id: string }) => s.id);
+    expect(offered).not.toContain(ids.pendingShul);
+  });
+});
+
 describe('FR-20 what is turned down', () => {
   const weekly = { kind: 'WEEKLY', title: 'Portal Rejected', startTime: '20:00', daysOfWeek: [1] };
 
-  it('is a 404 for an unapproved shul, the same as a missing one (NFR-4)', async () => {
+  it('turns down a new shul typed in: those come through "Become a publisher" (FR-17)', async () => {
+    const at = milesEast(HERE, 60);
+    const shul = { name: 'Portal Typed Shul', address: '1 Main St', lat: at.lat, lng: at.lng };
+    const response = await post({ ...weekly, shul }, 400);
+    expect(response.body.code).toBe('INVALID_REQUEST');
+  });
+
+  it("is a 404 for someone else's unapproved shul, the same as a missing one (NFR-4)", async () => {
     const hidden = await post({ ...weekly, shul: { id: ids.hiddenShul } }, 404);
     const missing = await post({ ...weekly, shul: { id: 'no-such-id' } }, 404);
     expect(hidden.body).toEqual(missing.body);
@@ -228,19 +384,40 @@ describe('FR-20 what is turned down', () => {
 });
 
 describe('FR-20 GET /portal/options', () => {
-  it('offers approved shuls with a map point, each with its rooms', async () => {
-    const response = await request(app.getHttpServer()).get('/portal/options').expect(200);
-    const shulIds = response.body.shuls.map((shul: { id: string }) => shul.id);
-    expect(shulIds).toContain(ids.shul);
-    expect(shulIds).not.toContain(ids.hiddenShul);
-    expect(shulIds).not.toContain(ids.noPointShul);
+  function options(cookie: string | null) {
+    const req = request(app.getHttpServer()).get('/portal/options');
+    return cookie ? req.set('Cookie', cookie) : req;
+  }
+  const idsOf = (shuls: { id: string }[]) => shuls.map((shul) => shul.id);
+
+  it('offers only my own shuls with a map point, waiting ones marked, each with its rooms', async () => {
+    const response = await options(member).expect(200);
+    expect(idsOf(response.body.shuls).sort()).toEqual([ids.shul, ids.pendingShul].sort());
 
     const shul = response.body.shuls.find((s: { id: string }) => s.id === ids.shul);
-    expect(shul.rooms).toEqual([{ id: ids.room, name: 'Portal Room' }]);
+    expect(shul).toMatchObject({ approved: true, asShul: true });
+    // Only its own rooms: Portal Other Room is in another shul.
+    expect(shul.rooms).toContainEqual({ id: ids.room, name: 'Portal Room' });
+    expect(shul.rooms).not.toContainEqual(expect.objectContaining({ id: ids.otherRoom }));
+    const pending = response.body.shuls.find((s: { id: string }) => s.id === ids.pendingShul);
+    expect(pending.approved).toBe(false);
+  });
+
+  it('offers someone on no team nothing, and a moderator every approved shul', async () => {
+    expect((await options(stranger).expect(200)).body.shuls).toEqual([]);
+
+    const forModerator = idsOf((await options(moderator).expect(200)).body.shuls);
+    expect(forModerator).toContain(ids.shul);
+    expect(forModerator).toContain(ids.otherShul);
+    expect(forModerator).not.toContain(ids.pendingShul);
+  });
+
+  it('turns a guest away', async () => {
+    await options(null).expect(401);
   });
 
   it('never offers an unapproved maggid shiur (NFR-4)', async () => {
-    const response = await request(app.getHttpServer()).get('/portal/options').expect(200);
+    const response = await options(member).expect(200);
     const ravIds = response.body.maggideiShiur.map((rav: { id: string }) => rav.id);
     expect(ravIds).not.toContain(ids.hiddenRav);
   });

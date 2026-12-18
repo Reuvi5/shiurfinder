@@ -83,9 +83,10 @@ Open `.env` and fill in:
    log says `unable to get local issuer certificate` (a network or antivirus
    filter), start with `NODE_OPTIONS=--use-system-ca npm run dev`.
 5. **The four SES values** (`SES_FROM_EMAIL`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
-   `AWS_SECRET_ACCESS_KEY`): for real verification and password emails. Ask
-   the teammate who set up SES. Optional: without all four, the links are
-   printed in the server console instead. While SES is in its "sandbox", it
+   `AWS_SECRET_ACCESS_KEY`): for real emails (verification, password reset,
+   publisher approvals, team invitations). Ask the teammate who set up SES.
+   Optional: without all four, the emails are printed in the server console
+   instead. While SES is in its "sandbox", it
    only sends to email addresses verified in SES.
 6. **`DB_ADMIN_KEY`**: the key for the Start button on `/status`, which starts
    the AWS database when it's stopped. Ask Reuvi. Optional: without it,
@@ -185,8 +186,9 @@ so it refuses to run against AWS. To change the schema:
 
 1. Install Docker Desktop, then `npm run db:up` (starts Postgres + PostGIS locally).
 2. In `.env`, switch `DATABASE_URL` to the localhost line.
-3. Edit `server/prisma/schema.prisma`, then `npm run db:migrate`. This creates a
-   new folder in `server/prisma/migrations/`. Commit it.
+3. Edit `server/prisma/schema.prisma`, then `npm run db:migrate`. It asks for the
+   migration's name (type it there: npm doesn't pass `--name` through). This
+   creates a new folder in `server/prisma/migrations/`. Commit it.
 4. Switch `DATABASE_URL` back to AWS and run `npm run db:deploy` to apply it there.
 
 **Never run `npx prisma migrate dev` directly.** That skips the safety check and

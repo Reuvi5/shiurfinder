@@ -1,10 +1,11 @@
 // Types for the publisher portal (FR-20): posting a new shiur.
 //
-// No teams yet (FR-18), so the form picks the shul itself, and anything typed
-// in that isn't in a list (a shul, maggid shiur, room, topic, language) is
-// added straight away. Once teams are built, the shul will come from the
-// signed-in user's team, and new shuls and maggidei shiur will wait for a
-// moderator (FR-23, NFR-4).
+// Who can post (NFR-4): a shul's team (FR-18) for that shul, and a maggid
+// shiur's team for that maggid shiur at any approved shul (FR-19: the one
+// shiur shows on both pages, as one pin). A new shul comes through "Become a
+// publisher" (FR-17, shared/publisher-requests.ts), not this form. A maggid
+// shiur, room, topic or language typed in that isn't in a list is added; a
+// new maggid shiur waits for a moderator before their name shows.
 
 import type { ShiurKind } from './common';
 
@@ -16,8 +17,21 @@ export interface PortalChoice {
 
 /** GET /portal/options response: everything the form's dropdowns offer. */
 export interface PortalOptions {
-  /** Approved shuls that have a map point, so a new shiur shows up on the map. */
-  shuls: (PortalChoice & { address: string | null; rooms: PortalChoice[] })[];
+  /**
+   * The shuls the user can post at, each with a map point so a new shiur
+   * shows up on the map: the ones they're on the team of, and every approved
+   * one for a moderator or someone on a maggid shiur's team.
+   */
+  shuls: (PortalChoice & {
+    address: string | null;
+    /** false while a moderator hasn't approved it: its shiurim stay hidden till then */
+    approved: boolean;
+    /** true when they can post for the shul itself (on its team, or a moderator) */
+    asShul: boolean;
+    rooms: PortalChoice[];
+  })[];
+  /** The maggidei shiur the user is on the team of: they can post as them, at any approved shul. */
+  myMaggideiShiur: (PortalChoice & { approved: boolean })[];
   maggideiShiur: PortalChoice[];
   topics: PortalChoice[];
   languages: PortalChoice[];
@@ -30,21 +44,14 @@ export interface PortalOptions {
  */
 export type PickOrNew = { id: string } | { name: string };
 
-/** A shul that isn't in the list yet. lat/lng come from the address search, so it gets a pin. */
-export interface NewShul {
-  name: string;
-  /** one line, e.g. "950 Queen Anne Rd, Teaneck, NJ 07666" */
-  address: string;
-  lat: number;
-  lng: number;
-}
-
 /** What every new shiur has, weekly or featured. */
 interface NewShiurBase {
   kind: ShiurKind;
   title: string;
   description?: string;
-  shul: { id: string } | NewShul;
+  /** one of the shuls from GET /portal/options */
+  shul: { id: string };
+  /** posting as a maggid shiur: their own id here (one of myMaggideiShiur) */
   maggidShiur?: PickOrNew;
   /** an existing room must be the shul's own; a new name adds it to the shul */
   room?: PickOrNew;

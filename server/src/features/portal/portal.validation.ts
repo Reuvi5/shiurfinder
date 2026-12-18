@@ -14,16 +14,6 @@ const name = z.string().trim().min(1).max(80);
 /** An existing one by id, or a typed name to add. `strict` so { id, name } is rejected. */
 const pickOrNew = z.union([z.object({ id }).strict(), z.object({ name }).strict()]);
 
-/** A shul that isn't in the list yet. The point comes from the website's address search. */
-const newShul = z
-  .object({
-    name,
-    address: z.string().trim().min(1, 'Pick the new shul’s address').max(200),
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-  })
-  .strict();
-
 /** "" from an empty field means "not set". */
 const optionalText = (max: number) =>
   z
@@ -36,7 +26,8 @@ const optionalText = (max: number) =>
 const base = {
   title: z.string().trim().min(1, 'Give the shiur a title').max(120),
   description: optionalText(2000),
-  shul: z.union([z.object({ id }).strict(), newShul]),
+  // Only a shul from the list: a new one comes through FR-17 (publisher-requests/).
+  shul: z.object({ id }).strict(),
   maggidShiur: pickOrNew.optional(),
   room: pickOrNew.optional(),
   topic: pickOrNew.optional(),
