@@ -34,6 +34,10 @@ export class AlertsQueries {
    *
    * Cancelled dates are skipped: FR-21 tells people a date is off, and this
    * would otherwise remind them to go to it.
+   *
+   * Someone with no SNS topic and no browser subscribed is left out: there is
+   * nowhere to send to, and including them would write a SentAlert that stops
+   * the reminder going out once they can be reached.
    */
   async findDueReminders(minutes: number): Promise<DueReminder[]> {
     return this.prisma.$queryRaw<DueReminder[]>`
@@ -54,7 +58,14 @@ export class AlertsQueries {
       JOIN "Shiur" s ON s.id = o."shiurId"
       LEFT JOIN "Publisher" shul ON shul.id = s."shulId"
       WHERE u."alertReminders" = true
-        AND u."snsTopicArn" IS NOT NULL
+        -- Reachable some way: their own SNS topic, or a browser they subscribed.
+        -- Either alone is enough, and someone with neither is skipped here
+        -- rather than later, so no SentAlert is written for a reminder that
+        -- could never have arrived.
+        AND (
+          u."snsTopicArn" IS NOT NULL
+          OR EXISTS (SELECT 1 FROM "PushSubscription" p WHERE p."userId" = u.id)
+        )
         AND o."status" <> 'CANCELLED'
         AND o."startsAt" >  NOW()
         AND o."startsAt" <= NOW() + (${minutes} * INTERVAL '1 minute')

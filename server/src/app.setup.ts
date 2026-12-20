@@ -3,7 +3,7 @@
 // main.ts, or the tests run a server that differs from the real one.
 
 import type { INestApplication } from '@nestjs/common';
-import { json, type NextFunction, type Request, type Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import { AUTH_PATH } from './core/auth/auth.config';
 import { AuthService } from './core/auth/auth.service';
 import { webOrigins } from './core/config/web-origins';
@@ -25,10 +25,17 @@ export function setUpApp(app: INestApplication): void {
     else next();
   });
 
-  // Amazon posts its notifications as text/plain, which the usual JSON parser
-  // skips, so the body would reach the route empty. Parse that one path here,
-  // before NestJS's own parser starts at app.init().
-  app.use(SNS_EVENTS_PATH, json({ type: ['application/json', 'text/plain'] }));
+  // Amazon posts its notifications as text/plain, so NestJS's JSON parser
+  // leaves the body alone and it reaches the route empty. Relabelling the
+  // content type is enough, and it must stay a relabel: adding a parser of
+  // our own here makes NestJS skip registering its own, and every route that
+  // takes a body loses it.
+  app.use(SNS_EVENTS_PATH, (request: Request, _response: Response, next: NextFunction) => {
+    if (request.headers['content-type']?.startsWith('text/plain')) {
+      request.headers['content-type'] = 'application/json';
+    }
+    next();
+  });
 
   // Every error the server sends back goes through ErrorFilter, so they all
   // have the same { code, message } shape.
