@@ -126,9 +126,10 @@ export function patch<T>(path: string, body: unknown): Promise<T> {
 /**
  * DELETE a path and return the JSON reply, or undefined for an empty one
  * (204). Errors work like get(). Named `del` because `delete` is a keyword.
+ * A body is allowed, for a route that needs to be told which one to remove.
  */
-export function del<T = void>(path: string): Promise<T> {
-  return send<T>('DELETE', path);
+export function del<T = void>(path: string, body?: unknown): Promise<T> {
+  return send<T>('DELETE', path, body);
 }
 
 /** Sends a request with an optional JSON body, for put(), patch() and del(). */

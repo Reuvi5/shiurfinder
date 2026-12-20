@@ -18,6 +18,9 @@ import { ScheduleModule } from './features/schedule/schedule.module';
 import { ReportsModule } from './features/reports/reports.module';
 import { DbStatusModule } from './features/db-status/db-status.module';
 import { EmailModule } from './core/email/email.module';
+import { NotificationsModule } from './core/notifications/notifications.module';
+import { ScheduleModule as CronModule } from '@nestjs/schedule';
+import { AlertsModule } from './features/alerts/alerts.module';
 import { PublisherRequestsModule } from './features/publisher-requests/publisher-requests.module';
 import { ModerationModule } from './features/moderation/moderation.module';
 import { TeamModule } from './features/team/team.module';
@@ -37,6 +40,11 @@ import { TeamModule } from './features/team/team.module';
     ReportsModule,
     DbStatusModule,
     EmailModule,
+    NotificationsModule,
+    // Runs the every-minute reminder job (features/alerts/alerts.reminders.ts).
+    // Aliased: ScheduleModule below is My Schedule (FR-11), a different thing.
+    CronModule.forRoot(),
+    AlertsModule,
     PublisherRequestsModule,
     ModerationModule,
     TeamModule,

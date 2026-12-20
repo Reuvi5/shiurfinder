@@ -391,5 +391,8 @@ model SentAlert {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // A migration strengthens this to NULLS NOT DISTINCT, which Prisma can't
+  // say here: without it two NULL occurrenceIds count as different values and
+  // the rule wouldn't stop a repeat (20261218153000_sent_alert_nulls_not_distinct).
   @@unique([userId, occurrenceId, kind])
 }

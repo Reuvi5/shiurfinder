@@ -18,6 +18,13 @@ import type { AccountEmails } from './auth.email';
 export const AUTH_PATH = '/auth';
 
 /**
+ * Runs once, just after a new user row exists: gives them their own SNS topic
+ * so alerts can reach them (FR-15). Doing nothing is fine, and is the default
+ * in tests.
+ */
+export type NewUserHook = (userId: string, email: string) => Promise<void>;
+
+/**
  * Google sign-in (FR-2, Should), or nothing without its key. Then the Google
  * button says it isn't available and email and password still work (design
  * doc, "Errors").
@@ -39,7 +46,11 @@ export function googleSignIn(): BetterAuthOptions['socialProviders'] {
  * A Better Auth instance. `database` is Prisma on the server, an in-memory
  * store in unit tests. `emails` sends login's emails (auth.email.ts).
  */
-export function createAuth(database: BetterAuthOptions['database'], emails: AccountEmails) {
+export function createAuth(
+  database: BetterAuthOptions['database'],
+  emails: AccountEmails,
+  onNewUser: NewUserHook = async () => {},
+) {
   const auth = betterAuth({
     database,
     basePath: AUTH_PATH,
@@ -82,6 +93,18 @@ export function createAuth(database: BetterAuthOptions['database'], emails: Acco
       // Clicking the link signs them in, then goes to the link's callbackURL.
       autoSignInAfterVerification: true,
       sendVerificationEmail: ({ user, url }) => emails.verifyEmail(user.email, url),
+    },
+    // A new user gets their own alert topic straight away (FR-15). The hook
+    // never throws, so trouble at Amazon can't stop someone signing up: they
+    // end up without a topic and alerts simply don't reach them.
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            await onNewUser(user.id, user.email);
+          },
+        },
+      },
     },
     socialProviders: googleSignIn(),
     user: {

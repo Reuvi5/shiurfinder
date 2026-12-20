@@ -24,6 +24,7 @@ import { DbStatusButton } from '../db-status/DbStatusButton';
 import { ErrorBox, FIELD, LINK } from './AuthShell';
 import { FollowingSection } from '../schedule/FollowingSection';
 import { MyPublishersSection } from '../team/MyPublishersSection';
+import { currentState, isSupported, type PushState, publicKey, turnOff, turnOn } from './push';
 import { useDarkMode } from './useDarkMode';
 
 /**
@@ -213,7 +214,10 @@ function AlertsSection({
   onChange: (alerts: Partial<AlertChoices>) => void;
 }) {
   return (
-    <Section title="Alerts" hint="What we let you know about.">
+    <Section
+      title="Alerts"
+      hint="What we let you know about. The first time, Amazon emails you to confirm — look for &ldquo;AWS Notification - Subscription Confirmation&rdquo; and open its link, or alerts won't reach you."
+    >
       <div className="space-y-2">
         {ALERTS.map(({ key, label }) => (
           <label key={key} className="flex items-center gap-2 text-sm">
@@ -227,7 +231,89 @@ function AlertsSection({
           </label>
         ))}
       </div>
+      <BrowserNotifications />
     </Section>
+  );
+}
+
+/**
+ * Turning browser notifications on for this browser (FR-15).
+ *
+ * Per browser, not per account: notifications go to a browser that
+ * subscribed, so someone with a laptop and a phone turns it on in each.
+ * When it's on, alerts come as notifications instead of emails.
+ */
+function BrowserNotifications() {
+  const [state, setState] = useState<PushState | 'loading'>('loading');
+  const [busy, setBusy] = useState(false);
+  const [key, setKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      try {
+        const serverKey = isSupported() ? await publicKey() : null;
+        const now = await currentState(serverKey);
+        if (!current) return;
+        setKey(serverKey);
+        setState(now);
+      } catch {
+        if (current) setState('unavailable');
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, []);
+
+  async function change(on: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      setState(on ? await turnOn(key!) : await turnOff());
+    } catch {
+      setError('That did not work. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (state === 'loading' || state === 'unavailable') return null;
+
+  return (
+    <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <p className="text-sm font-medium">On this browser</p>
+      {state === 'unsupported' && (
+        <p className="text-sm text-slate-500">
+          This browser can't show notifications. Alerts come by email instead.
+        </p>
+      )}
+      {state === 'blocked' && (
+        <p className="text-sm text-slate-500">
+          You turned notifications off for this site. Your browser's settings can turn them back on.
+          Until then, alerts come by email.
+        </p>
+      )}
+      {(state === 'on' || state === 'off') && (
+        <>
+          <p className="text-sm text-slate-500">
+            {state === 'on'
+              ? 'Alerts show as notifications here instead of arriving by email.'
+              : 'Turn this on to get alerts as notifications instead of emails.'}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void change(state === 'off')}
+            className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-900"
+          >
+            {busy ? 'Just a moment…' : state === 'on' ? 'Turn off' : 'Turn on notifications'}
+          </button>
+        </>
+      )}
+      {error && <ErrorBox message={error} />}
+    </div>
   );
 }
 

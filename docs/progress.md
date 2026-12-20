@@ -9,7 +9,7 @@ that changes it.
 
 ## Summary
 
-- **Must (18):** 2 done, 14 partly, 2 not started.
+- **Must (18):** 2 done, 15 partly, 1 not started.
 - **Should (5):** 1 done, 2 partly, 2 not started.
 - **Sign-in pages are built (FR-2).** Signing in needs a verified email. Emails
   go through Amazon SES when its four values are in `.env`, otherwise the link
@@ -28,7 +28,7 @@ Update these counts when a row's status changes.
 | FR-1  | Browse without an account              | Must     | Partly      | Every page                                   | Save, Follow and Report send a guest to `/sign-in?redirect=` and back |
 | FR-2  | Sign up and sign in                    | Must     | Partly      | `/sign-up`, `/sign-in`, Sign in on the map   | Emails go through Amazon SES when it's in `.env`; while SES is in its sandbox it only sends to verified addresses. Google sign-in only lets in test users until it's published |
 | FR-3  | Choose where distance is measured from | Must     | Partly      | `/`: location button and address search      | Walk and drive times ("5 min walk", Google Routes), saving a home address                                                                 |
-| FR-4  | Account settings                       | Must     | Partly      | `/account` (click your name on the map)      | Alert choices are saved, but alerts aren't sent yet (FR-15); deleting will also need to remove the user's SNS topic once FR-15 makes them |
+| FR-4  | Account settings                       | Must     | Partly      | `/account` (click your name on the map)      | Alert choices are saved, but nothing sends alerts yet (FR-15). Deleting removes the user's SNS topic as well as their rows                |
 | FR-5 | Map home screen                        | Must     | Partly | `/` | On a phone, the panel sits above the map instead of sliding up over it; a link to Recommended (FR-14) |
 | FR-6  | Featured tab                           | Must     | Partly      | `/`, Featured tab                            | "Newly posted" row of flyers, grouping by day, flyers                                                                                     |
 | FR-7  | Weekly tab                             | Must     | Partly      | `/`, Weekly tab                              | The Today / All week choice                                                                                                               |
@@ -39,7 +39,7 @@ Update these counts when a row's status changes.
 | FR-12 | Follow                                 | Must     | Partly      | Follow on a shul's card on the map, and on shul and maggid shiur pages; the list with Unfollow on `/account` | Alerting followers when they post a new shiur (FR-15) |
 | FR-13 | Add to Google Calendar                 | Should   | Partly      | Shiur page: Google and Apple/Outlook buttons; My Schedule: "Add all to Google Calendar" and "Add all to Apple / Outlook" | "Add all" is one .ics file (the team chose this over opening Google once per shiur). For Google it also opens Google Calendar's Import page, where the user chooses the file; the shiur page's own buttons don't repeat a weekly shiur yet |
 | FR-14 | Recommendations                        | Should   | Not started |                                              |                                                                                                                                           |
-| FR-15 | Reminders and alerts                   | Must     | Not started |                                              | Design doc: emails through AWS SNS, browser notifications through web-push, a job every minute for reminders                              |
+| FR-15 | Reminders and alerts                   | Must     | Partly      | Save a shiur starting within 30 minutes      | The SNS plumbing is in (`core/notifications/`): a topic per user at sign-up, removed with the account. Nothing publishes an alert yet, so no alert is ever sent. `POST /sns/events` receives what we publish, refusing anything Amazon didn't sign. Reminders work: a job every minute emails anyone whose saved shiur starts within 30 minutes, written down in `SentAlert` first so nobody is told twice. Browser notifications work too: a browser that subscribes on `/account` gets the notification and no email, as the design document asks. Still to come: alerts for a shiur being changed or cancelled (needs FR-21) and for a followed publisher posting |
 | FR-16 | Report that a shiur isn't happening    | Should   | Partly      | Shiur page: Report button | Any signed-in user can report, not only those who saved or follow it (saves and follows exist now; the check isn't added yet). Reports show as "unverified"; the publisher confirming or dismissing them, and being alerted, need FR-18, FR-22 and FR-15 |
 | FR-17 | Register as a publisher                | Must     | Partly      | `/become-publisher`, or "Add a shul" on `/account` | A maggid shiur's title and photo (photos need S3) |
 | FR-18 | Team and roles                         | Must     | Done        | `/team/:id` from `/account`; the invitation email's `/join` link | Only the admin invites and removes; delegates can post and leave |
